@@ -36,7 +36,7 @@ public class RemoteControl {
 
         publish(client, statusTopic + "/online", "{\"value\":\"true\"}", 1, true);
 
-
+        setupSubscription();
 
     }
 
@@ -47,6 +47,13 @@ public class RemoteControl {
         message.setRetained(retained);
         client.publish(topic, message);
         System.out.println("Message published");
+    }
+    public static void setupSubscription() throws Exception {
+        discover();
+        connectSubscription();
+        lightsSubscription();
+        laneSubscription();
+        speedSubscription();
     }
 
     public static void discover() throws Exception {
