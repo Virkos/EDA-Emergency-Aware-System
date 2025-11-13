@@ -63,6 +63,8 @@ public class RemoteControl {
                     // Subscribe to discovery results
                     client.subscribe("Anki/Hosts/+/E/vehicle/discovered/#", 1);
                     System.out.println("Subscribed to vehicle discoveries.");
+                    //Send Bluetooth commands
+                    setupBluetooth();
 
                     // Send ALL subscription intents
                     setupSubscription();
@@ -124,6 +126,13 @@ public class RemoteControl {
         message.setRetained(retained);
         client.publish(topic, message);
         System.out.println("PUBLISH -> " + topic);
+    }
+    public static void setupBluetooth() throws Exception {
+        String setupHostsMessage = "{ \"type\": \"discover\", \"payload\": { \"value\": true } }";
+        publish(client, "Anki/Hosts/U/I", setupHostsMessage, 1, false);
+        String setupVehiclesMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": true } }";
+        publish(client, "Anki/Vehicles/U/I", setupVehiclesMessage, 1, false);
+        System.out.println("Setup vehicles and setting up bluetooth...");
     }
 
     // Using setupSubscription() to send EVERYTHING
