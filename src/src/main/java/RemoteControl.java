@@ -57,14 +57,42 @@ public class RemoteControl {
         String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic/#\",\"subscribe\":true}}";
         publish(client,"Anki/Vehicles/U/I", panicMessage, 1, false);
     }
+    // For all vehicles to set the speed
     public static void setSpeed(int velocity, int acceleration, String simpleID, IMqttAsyncClient client) throws Exception {
         String speedTopic = "RemoteControl/" + simpleID + "/E/vehicles/speed";
         String speedMessage = "{ \"velocity\": "+ velocity +", \"acceleration\": " + acceleration +"}";
         publish(client,speedTopic,speedMessage,1,false);
     }
+    // For one specific vehicle to set the speed
     public static void setSpeed(String vehicleID,int velocity, int acceleration, String simpleID, IMqttAsyncClient client ) throws Exception {
         String speedTopic = "RemoteControl/" + simpleID + "/E/vehicles/speed/" + vehicleID;
-        String speedMessage = "{ \"velocity\": "+ velocity +", \"acceleration\": " + acceleration +"}";
+        String speedMessage = "{ \"velocity\": " + velocity + ", \"acceleration\": " + acceleration + "}";
         publish(client,speedTopic,speedMessage,1,false);
+    }
+    // Method that permits to change the lane (for all vehicles)
+    public static void laneChange(int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, IMqttAsyncClient client) throws Exception {
+        String laneTopic = "RemoteControl/" + simpleID + "/E/vehicles/laneChange/";
+        String laneMessage = "{ \"velocity\": "+  velocity +", \"acceleration\": " + acceleration + "\", \"offset\": \"" + offset + "\", \"offsetFromCenter\": \"" + offsetFromCenter + "\"}";
+        publish(client,laneTopic,laneMessage,1,false);
+    }
+    // Method that permits to change the lane (for a specific vehicle)
+    public static void laneChange(String vehicleID, int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, IMqttAsyncClient client) throws Exception {
+        String laneTopic = "RemoteControl/" + simpleID + "/E/vehicles/laneChange/" + vehicleID;
+        String laneMessage = "{ \"velocity\": " + velocity + ", \"acceleration\": " + acceleration + "\", \"offset\": \"" + offset + "\", \"offsetFromCenter\": \"" + offsetFromCenter + "\"}";
+        publish(client, laneTopic, laneMessage, 1, false);
+    }
+    // Control the lights for all vehicles
+    public static void lightsControl(String lightID, String effect, int start, int end, int frequency, String simpleID, IMqttAsyncClient client) throws Exception {
+        String lightTopic = "RemoteControl/" + simpleID + "/E/vehicles/lights/";
+        String lightEffect = "{ " + "\"effect\": " + effect + "\"start\": " + start + "\"end\": " + end + "\"frequency\": " + frequency + "}";
+        String lightMessage = "{ " + "\"timestamp\": " + System.nanoTime() + ", " + "\"value\": { " + "\"" + lightID + "\": " + lightEffect + " } " + " }";
+        publish(client, lightTopic, lightMessage, 1, false);
+    }
+    // Control the lights for a specific vehicle
+    public static void lightsControl(String vehicleID, String lightID, String effect, int start, int end, int frequency, String simpleID, IMqttAsyncClient client) throws Exception {
+        String lightTopic = "RemoteControl/" + simpleID + "/E/vehicles/lights/" + vehicleID;
+        String lightEffect = "{ " + "\"effect\": " + effect + "\"start\": " + start + "\"end\": " + end + "\"frequency\": " + frequency + "}";
+        String lightMessage = "{ " + "\"timestamp\": " + System.nanoTime() + ", " + "\"value\": { " + "\"" + lightID + "\": " + lightEffect + " } " + " }";
+        publish(client, lightTopic, lightMessage, 1, false);
     }
 }
