@@ -132,6 +132,7 @@ public class RemoteControl {
         publish(client, "Anki/Hosts/U/I", setupHostsMessage, 1, false);
         String setupVehiclesMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": true } }";
         publish(client, "Anki/Vehicles/U/I", setupVehiclesMessage, 1, false);
+        Thread.sleep(500);
         System.out.println("Setup vehicles and setting up bluetooth...");
     }
 
@@ -139,11 +140,18 @@ public class RemoteControl {
     public static void setupSubscription() throws Exception {
         System.out.println("Sending subscription intents...");
         discover();
+        Thread.sleep(500);
         connectSubscription();
+        Thread.sleep(500);
         lightsSubscription();
+        Thread.sleep(500);
         laneSubscription();
+        Thread.sleep(500);
         speedSubscription();
+        Thread.sleep(500);
         panicLightsSubscription();
+        Thread.sleep(500);
+        SpeedControl.setSpeed(1000,1000,simpleID,client);
     }
 
     public static void discover() throws Exception {
