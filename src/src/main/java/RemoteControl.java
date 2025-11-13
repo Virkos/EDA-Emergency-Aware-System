@@ -12,11 +12,6 @@ public class RemoteControl {
         client.publish(topic, message);
         System.out.println("PUBLISH -> " + topic);
     }
-    public static void setSpeed(int velocity, int acceleration, String simpleID, IMqttAsyncClient client) throws Exception {
-        String speedTopic = "RemoteControl/" + simpleID + "/E/vehicles/speed";
-        String speedMessage = "{ \"velocity\": "+ velocity +", \"acceleration\": " + acceleration +"}";
-        publish(client,speedTopic,speedMessage,1,false);
-    }
     // Using setupSubscription() to send EVERYTHING
     public static void setupSubscription(IMqttAsyncClient client) throws Exception {
         System.out.println("Sending subscription intents...");
@@ -61,5 +56,15 @@ public class RemoteControl {
     public static void panicLightsSubscription(IMqttAsyncClient client) throws Exception {
         String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic/#\",\"subscribe\":true}}";
         publish(client,"Anki/Vehicles/U/I", panicMessage, 1, false);
+    }
+    public static void setSpeed(int velocity, int acceleration, String simpleID, IMqttAsyncClient client) throws Exception {
+        String speedTopic = "RemoteControl/" + simpleID + "/E/vehicles/speed";
+        String speedMessage = "{ \"velocity\": "+ velocity +", \"acceleration\": " + acceleration +"}";
+        publish(client,speedTopic,speedMessage,1,false);
+    }
+    public static void setSpeed(String vehicleID,int velocity, int acceleration, String simpleID, IMqttAsyncClient client ) throws Exception {
+        String speedTopic = "RemoteControl/" + simpleID + "/E/vehicles/speed/" + vehicleID;
+        String speedMessage = "{ \"velocity\": "+ velocity +", \"acceleration\": " + acceleration +"}";
+        publish(client,speedTopic,speedMessage,1,false);
     }
 }

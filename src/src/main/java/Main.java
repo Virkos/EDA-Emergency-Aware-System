@@ -68,7 +68,7 @@ public class Main {
 
                     // Send ALL subscription intents
                     RemoteControl.setupSubscription(client);
-                    RemoteControl.setSpeed(1000,10,simpleID,client);
+                    RemoteControl.setSpeed("94D75600",1000,10,simpleID,client);
                 } catch (Exception e) {
                     System.err.println("Error in post-connection subscribe/publish: " + e.getMessage());
                     e.printStackTrace();
