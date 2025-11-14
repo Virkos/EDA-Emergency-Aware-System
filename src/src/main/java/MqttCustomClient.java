@@ -1,4 +1,6 @@
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.eclipse.paho.mqttv5.client.*;
 import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
@@ -9,20 +11,20 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 public class MqttCustomClient {
     public static final String broker = "tcp://10.42.0.1:1883";
 
-
     public final String simpleID;
     public final IMqttAsyncClient client;
-
-    // The status topic is also unique to this client instance
     private final String statusTopic;
+    private final Set<String> initializedVehicles = new HashSet<>();
+
+    public Set<String> getInitializedVehicles() {
+        return initializedVehicles;
+    }
 
     public MqttCustomClient() throws MqttException, InterruptedException {
         this.simpleID = UUID.randomUUID().toString().substring(0, 8);
         this.statusTopic = "RemoteControl/U/RemoteControl-" + simpleID + "/E/vehicles";
         String clientId = "mqtt5-remote-control-" + simpleID;
-
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());
-
         MqttConnectionOptions connOpts = getMqttConnectionOptions();
 
         client.setCallback(new MqttCallback() {
@@ -34,6 +36,23 @@ public class MqttCustomClient {
                 System.out.println("  Topic: " + topic);
                 System.out.println("  Payload: " + payload);
                 System.out.println("----------------------------------------");
+                try {
+                    if (topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
+                        String[] parts = topic.split("/");
+                        String vehicleId = parts[parts.length - 1];
+
+                        if (!initializedVehicles.contains(vehicleId)) {
+                            System.out.println(">>> New vehicle discovered: " + vehicleId + ". Connecting and setting up...");
+
+                            // Call the new all-in-one setup method
+                            RemoteControl.setupVehicle(client, vehicleId);
+
+                            initializedVehicles.add(vehicleId);
+                        }
+                    }
+                } catch (Exception e) {
+                    System.err.println("Failed to set up subscriptions for vehicle: " + e.getMessage());
+                }
             }
 
             @Override
@@ -41,12 +60,11 @@ public class MqttCustomClient {
                 System.out.println(reconnect ? "Reconnected" : "Connected" + " to broker: " + serverURI);
                 try {
                     publish(client, statusTopic + "/online", "{\"value\":true}", 1, true);
-                    client.subscribe("Anki/Hosts/+/E/vehicle/discovered/#", 1);
+                    client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
                     System.out.println("Subscribed to vehicle discoveries.");
 
-                    // Send setup commands
-                    setupBluetooth();
-                    RemoteControl.setupSubscription(client);
+                    // The connect command will be sent *per vehicle*.
+                    startDiscovery();
 
                     System.out.println("\n--- Client Ready ---");
                     System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
@@ -84,17 +102,14 @@ public class MqttCustomClient {
         return connOpts;
     }
 
-    // This method is now part of the client
-    public void setupBluetooth() throws Exception {
+    // --- RENAMED & FIXED ---
+    public void startDiscovery() throws Exception {
         String setupHostsMessage = "{ \"type\": \"discover\", \"payload\": { \"value\": true } }";
         publish(client, "Anki/Hosts/U/I", setupHostsMessage, 1, false);
-        String setupVehiclesMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": true } }";
-        publish(client, "Anki/Vehicles/U/I", setupVehiclesMessage, 1, false);
-        Thread.sleep(500);
-        System.out.println("Setup vehicles and setting up bluetooth...");
+        // We removed the "connect: true" from here
+        System.out.println("Sent discover command to host.");
     }
 
-    // This publishes method is now non-static
     public void publish(IMqttAsyncClient client, String topic, String content, int qos, boolean retained) throws MqttException {
         MqttMessage message = new MqttMessage(content.getBytes(StandardCharsets.UTF_8));
         message.setQos(qos);
@@ -103,7 +118,6 @@ public class MqttCustomClient {
         System.out.println("PUBLISH -> " + topic + " | " + content);
     }
 
-    // This method lets Main.java get the client and simpleID
     public IMqttAsyncClient getClient() {
         return this.client;
     }
@@ -112,12 +126,11 @@ public class MqttCustomClient {
         return this.simpleID;
     }
 
-    // This method cleanly shuts down the client
     public void shutdown() {
         try {
             System.out.println("Shutting down client...");
             publish(client, statusTopic + "/online", "{\"value\":false}", 1, true);
-            Thread.sleep(500); // Give the message time to send
+            Thread.sleep(500);
             client.disconnect();
             client.close();
             System.out.println("Client disconnected and closed.");

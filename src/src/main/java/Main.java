@@ -26,7 +26,7 @@ public class Main {
                         if (command.equals("stop")) {
                             System.out.println("Sending BROADCAST STOP...");
                             // Calls the "all vehicles" speed method
-                            RemoteControl.setSpeed(0, 2000, simpleID, mqttClient);
+                            RemoteControl.setSpeed(0, 2000, simpleID, client);
 
                             // Specific Speed: "speed <vehicleID> <velocity>"
                         } else if (command.equals("speed") && parts.length == 3) {
@@ -39,7 +39,7 @@ public class Main {
                         } else if (command.equals("speed") && parts.length == 2) {
                             int velocity = Integer.parseInt(parts[1]);
                             System.out.println("Sending BROADCAST SPEED " + velocity);
-                            RemoteControl.setSpeed(velocity, 300, simpleID, mqttClient);
+                            RemoteControl.setSpeed(velocity, 300, simpleID, client);
 
                             // Specific Lane: "lane <vehicleID> <vel> <acc> <offset>"
                         } else if (command.equals("lane") && parts.length == 5) {
@@ -48,7 +48,7 @@ public class Main {
                             int acc = Integer.parseInt(parts[3]);
                             int offset = Integer.parseInt(parts[4]);
                             System.out.println("Sending LANE CHANGE to " + vehicleID);
-                            RemoteControl.laneChange(vehicleID, vel, acc, offset, 0, simpleID, mqttClient);
+                            RemoteControl.laneChange(vehicleID, vel, acc, offset, 50, simpleID, mqttClient);
 
                             // Broadcast Lane: "lane <vel> <acc> <offset>"
                         } else if (command.equals("lane") && parts.length == 4) {
@@ -56,7 +56,7 @@ public class Main {
                             int acc = Integer.parseInt(parts[2]);
                             int offset = Integer.parseInt(parts[3]);
                             System.out.println("Sending BROADCAST LANE CHANGE...");
-                            RemoteControl.laneChange(vel, acc, offset, 0, simpleID, mqttClient);
+                            RemoteControl.laneChange(vel, acc, offset, 50, simpleID, client);
 
                         } else {
                             System.out.println("--- Unknown Command ---");

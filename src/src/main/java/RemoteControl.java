@@ -1,34 +1,42 @@
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import org.eclipse.paho.mqttv5.client.*;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 
 public class RemoteControl {
 
-    // This class is now just static helper methods (a "utility class")
+    // --- NEW METHOD ---
+    /**
+     * Connects and Subscribes a newly discovered vehicle.
+     * This is the new all-in-one setup.
+     */
+    public static void setupVehicle(IMqttAsyncClient client, String vehicleId) throws Exception {
+        // 1. Send the command to CONNECT to this specific vehicle
+        System.out.println("Sending CONNECT command to: " + vehicleId);
+        String connectMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": true } }";
+        String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
+        publish(client, topic, connectMessage, 1, false);
 
-    public static void setupSubscription(IMqttAsyncClient client) throws Exception {
-        System.out.println("Sending subscription intents...");
-        discover(client);
-        Thread.sleep(100);
-        connectSubscription(client);
-        Thread.sleep(100);
-        lightsSubscription(client);
-        Thread.sleep(100);
-        laneSubscription(client);
-        Thread.sleep(100);
-        speedSubscription(client);
-        Thread.sleep(100);
-        panicLightsSubscription(client);
+        // 2. Set up all subscriptions for that vehicle
+        setupVehicleSubscriptions(client, vehicleId);
     }
 
-    public static void discover(IMqttAsyncClient client) throws Exception {
-        String discoverMessage = "{\"type\": \"discoverSubscription\", \"payload\": {\"topic\": \"RemoteControl/+/E/hosts/discover\", \"subscribe\": true}}";
-        publish(client, "Anki/Hosts/U/I", discoverMessage, 1, false);
-    }
 
-    public static void connectSubscription(IMqttAsyncClient client) throws Exception {
-        String connectMessage = "{\"type\":\"connectSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/connect/#\",\"subscribe\":true}}";
-        publish(client, "Anki/Vehicles/U/I", connectMessage, 1, false);
+    // --- RENAMED AND FIXED ---
+    /**
+     * Sets up all subscriptions for a SPECIFIC vehicle.
+     * Call this for each vehicle that is discovered.
+     */
+    public static void setupVehicleSubscriptions(IMqttAsyncClient client, String vehicleId) throws Exception {
+        System.out.println("Sending VEHICLE subscriptions for: " + vehicleId);
+
+        // Subscribe to SPECIFIC topics ONLY
+        lightsSubscription(client, vehicleId, true);
+        laneSubscription(client, vehicleId, true);
+        speedSubscription(client, vehicleId, true);
+        panicLightsSubscription(client, vehicleId, true);
+
+        // We DO NOT subscribe to broadcast topics.
     }
 
     // --- SPEED METHODS ---
@@ -41,10 +49,11 @@ public class RemoteControl {
     }
 
     // For ALL vehicles to set the speed
-    public static void setSpeed(int velocity, int acceleration, String simpleID, IMqttAsyncClient client) throws Exception {
-        String speedTopic = "RemoteControl/" + simpleID + "/E/vehicles/speed";
-        String speedMessage = "{ \"velocity\": " + velocity + ", \"acceleration\": " + acceleration + " }";
-        publish(client, speedTopic, speedMessage, 1, false);
+    public static void setSpeed(int velocity, int acceleration, String simpleID, MqttCustomClient client) throws Exception {
+        Set<String> activeVehicles = client.getInitializedVehicles();
+        for (String vehicleId : activeVehicles) {
+            setSpeed(vehicleId,velocity,acceleration,simpleID,client.client);
+        }
     }
 
     // --- LANE CHANGE METHODS ---
@@ -60,13 +69,11 @@ public class RemoteControl {
     }
 
     // Method that permits to change the lane (for ALL vehicles)
-    public static void laneChange(int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, IMqttAsyncClient client) throws Exception {
-        String laneTopic = "RemoteControl/" + simpleID + "/E/vehicles/laneChange";
-        String laneMessage = String.format(
-                "{ \"velocity\": %d, \"acceleration\": %d, \"offset\": %d, \"offsetFromCenter\": %d }",
-                velocity, acceleration, offset, offsetFromCenter
-        );
-        publish(client, laneTopic, laneMessage, 1, false);
+    public static void laneChange(int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, MqttCustomClient client) throws Exception {
+        Set<String> activeVehicles = client.getInitializedVehicles();
+        for (String vehicleId : activeVehicles) {
+            laneChange(vehicleId,velocity,acceleration,offset,offsetFromCenter,simpleID,client.client);
+        }
     }
 
     // --- LIGHTS METHODS ---
@@ -86,17 +93,11 @@ public class RemoteControl {
     }
 
     // Control the lights for ALL vehicles
-    public static void lightsControl(String lightID, String effect, int start, int end, int frequency, String simpleID, IMqttAsyncClient client) throws Exception {
-        String lightTopic = "RemoteControl/" + simpleID + "/E/vehicles/lights";
-        String lightEffect = String.format(
-                "{ \"effect\": \"%s\", \"start\": %d, \"end\": %d, \"frequency\": %d }",
-                effect, start, end, frequency
-        );
-        String lightMessage = String.format(
-                "{ \"timestamp\": %d, \"value\": { \"%s\": %s } }",
-                System.nanoTime(), lightID, lightEffect
-        );
-        publish(client, lightTopic, lightMessage, 1, false);
+    public static void lightsControl(String lightID, String effect, int start, int end, int frequency, String simpleID, MqttCustomClient client) throws Exception {
+        Set<String> activeVehicles = client.getInitializedVehicles();
+        for (String vehicleId : activeVehicles) {
+            lightsControl(vehicleId,lightID,effect,start,end,frequency,simpleID,client.client);
+        }
     }
 
     // --- HELPER & SUBSCRIPTION METHODS ---
@@ -110,20 +111,47 @@ public class RemoteControl {
         System.out.println("PUBLISH -> " + topic + " | " + content);
     }
 
-    public static void speedSubscription(IMqttAsyncClient client) throws Exception {
-        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/speed/#\",\"subscribe\":true}}";
+    public static void speedSubscription(IMqttAsyncClient client, String vehicleId, boolean subscribe) throws Exception {
+        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/speed/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
+        publish(client, topic, speedMessage, 1, false);
+    }
+
+    public static void speedSubscription(IMqttAsyncClient client, boolean subscribe) throws Exception {
+        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/speed\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", speedMessage, 1, false);
     }
-    public static void lightsSubscription(IMqttAsyncClient client) throws Exception {
-        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/lights/#\",\"subscribe\":true}}";
+
+    public static void lightsSubscription(IMqttAsyncClient client, String vehicleId, boolean subscribe) throws Exception {
+        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/lights/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
+        publish(client, topic, lightMessage, 1, false);
+    }
+
+    public static void lightsSubscription(IMqttAsyncClient client, boolean subscribe) throws Exception {
+        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/lights\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", lightMessage, 1, false);
     }
-    public static void laneSubscription(IMqttAsyncClient client) throws Exception {
-        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/laneChange/#\",\"subscribe\":true}}";
+
+    public static void laneSubscription(IMqttAsyncClient client, String vehicleId, boolean subscribe) throws Exception {
+        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/laneChange/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
+        publish(client, topic, laneMessage, 1, false);
+    }
+
+    public static void laneSubscription(IMqttAsyncClient client, boolean subscribe) throws Exception {
+        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/laneChange\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", laneMessage, 1, false);
     }
-    public static void panicLightsSubscription(IMqttAsyncClient client) throws Exception {
-        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic/#\",\"subscribe\":true}}";
-        publish(client,"Anki/Vehicles/U/I", panicMessage, 1, false);
+
+    public static void panicLightsSubscription(IMqttAsyncClient client, String vehicleId, boolean subscribe) throws Exception {
+        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
+        publish(client, topic, panicMessage, 1, false);
+    }
+
+    public static void panicLightsSubscription(IMqttAsyncClient client, boolean subscribe) throws Exception {
+        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic\",\"subscribe\":" + subscribe + "}}";
+        publish(client, "Anki/Vehicles/U/I", panicMessage, 1, false);
     }
 }
