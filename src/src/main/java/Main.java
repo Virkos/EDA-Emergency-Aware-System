@@ -28,6 +28,30 @@ public class Main {
                             // Calls the "all vehicles" speed method
                             RemoteControl.setSpeed(0, 2000, simpleID, client);
 
+                            // --- ADD THESE BLOCKS ---
+                        } else if (command.equals("debug") && parts.length == 2) {
+                            if (parts[1].equalsIgnoreCase("on")) {
+                                client.showDebug = true;
+                                System.out.println(">>> Debug messages ON");
+                            } else if (parts[1].equalsIgnoreCase("off")) {
+                                client.showDebug = false;
+                                System.out.println(">>> Debug messages OFF");
+                            } else {
+                                System.out.println("Usage: debug <on|off>");
+                            }
+
+                        } else if (command.equals("discover") && parts.length == 2) {
+                            if (parts[1].equalsIgnoreCase("on")) {
+                                client.discoverVehicles = true;
+                                System.out.println(">>> Vehicle discovery ON");
+                            } else if (parts[1].equalsIgnoreCase("off")) {
+                                client.discoverVehicles = false;
+                                System.out.println(">>> Vehicle discovery OFF");
+                            } else {
+                                System.out.println("Usage: discover <on|off>");
+                            }
+                            // --- END OF NEW BLOCKS ---
+
                             // Specific Speed: "speed <vehicleID> <velocity>"
                         } else if (command.equals("speed") && parts.length == 3) {
                             String vehicleID = parts[1];
@@ -48,7 +72,7 @@ public class Main {
                             int acc = Integer.parseInt(parts[3]);
                             int offset = Integer.parseInt(parts[4]);
                             System.out.println("Sending LANE CHANGE to " + vehicleID);
-                            RemoteControl.laneChange(vehicleID, vel, acc, offset, 50, simpleID, mqttClient);
+                            RemoteControl.laneChange(vehicleID, vel, acc, offset, 0, simpleID, mqttClient);
 
                             // Broadcast Lane: "lane <vel> <acc> <offset>"
                         } else if (command.equals("lane") && parts.length == 4) {
@@ -56,17 +80,21 @@ public class Main {
                             int acc = Integer.parseInt(parts[2]);
                             int offset = Integer.parseInt(parts[3]);
                             System.out.println("Sending BROADCAST LANE CHANGE...");
-                            RemoteControl.laneChange(vel, acc, offset, 50, simpleID, client);
+                            RemoteControl.laneChange(vel, acc, offset, 0, simpleID, client);
 
                         } else {
                             System.out.println("--- Unknown Command ---");
+                            // --- UPDATE THIS HELP TEXT ---
                             System.out.println("Examples:");
                             System.out.println("  stop");
                             System.out.println("  speed <velocity>");
                             System.out.println("  speed <vehicleID> <velocity>");
                             System.out.println("  lane <vel> <acc> <offset>");
                             System.out.println("  lane <vehicleID> <vel> <acc> <offset>");
+                            System.out.println("  debug <on|off>");
+                            System.out.println("  discover <on|off>");
                             System.out.println("  exit");
+                            // -----------------------------
                         }
                     } catch (NumberFormatException e) {
                         System.err.println("Command failed: Invalid number. " + e.getMessage());

@@ -16,6 +16,9 @@ public class MqttCustomClient {
     private final String statusTopic;
     private final Set<String> initializedVehicles = new HashSet<>();
 
+    boolean discoverVehicles;
+    boolean showDebug;
+
     public Set<String> getInitializedVehicles() {
         return initializedVehicles;
     }
@@ -26,18 +29,19 @@ public class MqttCustomClient {
         String clientId = "mqtt5-remote-control-" + simpleID;
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());
         MqttConnectionOptions connOpts = getMqttConnectionOptions();
-
         client.setCallback(new MqttCallback() {
             @Override
             public void messageArrived(String topic, MqttMessage message) {
-                String payload = new String(message.getPayload(), StandardCharsets.UTF_8);
-                System.out.println("----------------------------------------");
-                System.out.println("  Message Received!");
-                System.out.println("  Topic: " + topic);
-                System.out.println("  Payload: " + payload);
-                System.out.println("----------------------------------------");
+                if (showDebug) {
+                    String payload = new String(message.getPayload(), StandardCharsets.UTF_8);
+                    System.out.println("----------------------------------------");
+                    System.out.println("  Message Received!");
+                    System.out.println("  Topic: " + topic);
+                    System.out.println("  Payload: " + payload);
+                    System.out.println("----------------------------------------");
+                }
                 try {
-                    if (topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
+                    if ( discoverVehicles && topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
                         String[] parts = topic.split("/");
                         String vehicleId = parts[parts.length - 1];
 
@@ -48,6 +52,10 @@ public class MqttCustomClient {
                             RemoteControl.setupVehicle(client, vehicleId);
 
                             initializedVehicles.add(vehicleId);
+                        }
+                        else {
+                            System.out.println(">>> Vehicle lost connection: " + vehicleId + ". Reconnecting...");
+                            RemoteControl.setupVehicle(client, vehicleId);
                         }
                     }
                 } catch (Exception e) {
