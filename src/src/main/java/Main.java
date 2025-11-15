@@ -1,4 +1,5 @@
 import java.util.Scanner;
+import java.util.Set;
 
 public class Main {
     public static void main(String[] args) {
@@ -28,7 +29,6 @@ public class Main {
                             // Calls the "all vehicles" speed method
                             RemoteControl.setSpeed(0, 2000, simpleID, client);
 
-                            // --- ADD THESE BLOCKS ---
                         } else if (command.equals("debug") && parts.length == 2) {
                             if (parts[1].equalsIgnoreCase("on")) {
                                 client.showDebug = true;
@@ -50,7 +50,17 @@ public class Main {
                             } else {
                                 System.out.println("Usage: discover <on|off>");
                             }
-                            // --- END OF NEW BLOCKS ---
+                        } else if (command.equals("ls")) {
+                            Set<String> vehicles = client.getInitializedVehicles();
+                            if (vehicles.isEmpty()) {
+                                System.out.println(">>> No connected vehicles found.");
+                            } else {
+                                System.out.println("--- Connected Vehicles ---");
+                                for (String vehicleId : vehicles) {
+                                    System.out.println("  - " + vehicleId);
+                                }
+                                System.out.println("--------------------------");
+                            }
 
                             // Specific Speed: "speed <vehicleID> <velocity>"
                         } else if (command.equals("speed") && parts.length == 3) {
