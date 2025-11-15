@@ -1,11 +1,11 @@
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Set;
 import org.eclipse.paho.mqttv5.client.*;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 
 public class RemoteControl {
 
-    // --- NEW METHOD ---
     /**
      * Connects and Subscribes a newly discovered vehicle.
      * This is the new all-in-one setup.
@@ -22,7 +22,6 @@ public class RemoteControl {
     }
 
 
-    // --- RENAMED AND FIXED ---
     /**
      * Sets up all subscriptions for a SPECIFIC vehicle.
      * Call this for each vehicle that is discovered.
@@ -37,6 +36,20 @@ public class RemoteControl {
         panicLightsSubscription(client, vehicleId, true);
 
         // We DO NOT subscribe to broadcast topics.
+    }
+    public static void disconnectVehicle(MqttCustomClient client, String vehicleId) throws Exception {
+        System.out.println("Disconnecting: " + vehicleId);
+        String disconnectMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": false } }";
+        String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
+        publish(client.client, topic, disconnectMessage, 1, false);
+        client.removeInitializedVehicle(vehicleId);
+    }
+    public static void disconnectAllVehicles(MqttCustomClient client) throws Exception {
+        System.out.println("Disconnecting all vehicles");
+        Set<String> vehiclesToDisconnect = new HashSet<>(client.getInitializedVehicles());
+        for (String vehicleId : vehiclesToDisconnect) {
+            disconnectVehicle(client, vehicleId);
+        }
     }
 
     // --- SPEED METHODS ---

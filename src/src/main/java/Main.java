@@ -50,6 +50,16 @@ public class Main {
                             } else {
                                 System.out.println("Usage: discover <on|off>");
                             }
+
+                        }  else if (command.equals("disconnect") && parts.length == 2) {
+                            String vehicleID = parts[1];
+                            System.out.println("Sending DISCONNECT to " + vehicleID);
+                            RemoteControl.disconnectVehicle(client, vehicleID);
+
+                        }  else if (command.equals("disconnect") && parts.length == 1) {
+                            System.out.println("Sending DISCONNECT to ALL vehicles...");
+                            RemoteControl.disconnectAllVehicles(client);
+
                         } else if (command.equals("ls")) {
                             Set<String> vehicles = client.getInitializedVehicles();
                             if (vehicles.isEmpty()) {
@@ -103,6 +113,9 @@ public class Main {
                             System.out.println("  lane <vehicleID> <vel> <acc> <offset>");
                             System.out.println("  debug <on|off>");
                             System.out.println("  discover <on|off>");
+                            System.out.println("  ls");
+                            System.out.println("  disconnect");
+                            System.out.println("  disconnect <vehicleID>");
                             System.out.println("  exit");
                             // -----------------------------
                         }

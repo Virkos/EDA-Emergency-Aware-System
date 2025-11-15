@@ -22,6 +22,9 @@ public class MqttCustomClient {
     public Set<String> getInitializedVehicles() {
         return initializedVehicles;
     }
+    public void removeInitializedVehicle(String vehicleID) {
+        initializedVehicles.remove(vehicleID);
+    }
 
     public MqttCustomClient() throws MqttException, InterruptedException {
         this.simpleID = UUID.randomUUID().toString().substring(0, 8);
@@ -41,11 +44,11 @@ public class MqttCustomClient {
                     System.out.println("----------------------------------------");
                 }
                 try {
-                    if ( discoverVehicles && topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
+                    if ( topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
                         String[] parts = topic.split("/");
                         String vehicleId = parts[parts.length - 1];
 
-                        if (!initializedVehicles.contains(vehicleId)) {
+                        if (discoverVehicles && !initializedVehicles.contains(vehicleId)) {
                             System.out.println(">>> New vehicle discovered: " + vehicleId + ". Connecting and setting up...");
 
                             // Call the new all-in-one setup method
@@ -53,7 +56,7 @@ public class MqttCustomClient {
 
                             initializedVehicles.add(vehicleId);
                         }
-                        else {
+                        else if (initializedVehicles.contains(vehicleId)) {
                             System.out.println(">>> Vehicle lost connection: " + vehicleId + ". Reconnecting...");
                             RemoteControl.setupVehicle(client, vehicleId);
                         }
@@ -137,6 +140,8 @@ public class MqttCustomClient {
     public void shutdown() {
         try {
             System.out.println("Shutting down client...");
+            RemoteControl.setSpeed(0,2000,this.simpleID,this);
+            RemoteControl.disconnectAllVehicles(this);
             publish(client, statusTopic + "/online", "{\"value\":false}", 1, true);
             Thread.sleep(500);
             client.disconnect();
