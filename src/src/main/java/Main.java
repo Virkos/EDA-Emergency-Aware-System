@@ -40,24 +40,35 @@ public class Main {
                                 System.out.println("Usage: debug <on|off>");
                             }
 
-                        } else if (command.equals("discover") && parts.length == 2) {
-                            if (parts[1].equalsIgnoreCase("on") || parts[1].equalsIgnoreCase("start")) {
-                                client.startDiscovery();
-                            } else if (parts[1].equalsIgnoreCase("off") || parts[1].equalsIgnoreCase("stop")) {
-                                client.stopDiscovery();
+                            // Handle 'connect specific <vehicleID>' (3 parts)
+                        } else if (command.equals("connect") && parts.length == 3) {
+                            if (parts[1].equalsIgnoreCase("specific")) {
+                                String vehicleID = parts[2];
+                                client.setConnectionMode(2, vehicleID); // 2 = SPECIFIC
+                                System.out.println(">>> Set to connect specifically to: " + vehicleID);
                             } else {
-                                System.out.println("Usage: discover <on|off>");
+                                // Unknown 3-part 'connect' command
+                                System.out.println("Usage: connect specific <vehicleID>");
                             }
+
+                            // Handle 'connect auto' and 'connect off' (2 parts)
                         } else if (command.equals("connect") && parts.length == 2) {
-                            if (parts[1].equalsIgnoreCase("auto")) {
-                                client.autoConnect = true;
+                            String mode = parts[1];
+                            if (mode.equalsIgnoreCase("auto")) {
+                                client.setConnectionMode(1); // 1 = ALL
                                 System.out.println(">>> Vehicle auto-connect ON");
-                            } else if (parts[1].equalsIgnoreCase("off")) {
-                                client.autoConnect = false;
+                                System.out.println(">>> (Make sure discovery is on: 'discover on')");
+                            } else if (mode.equalsIgnoreCase("off")) {
+                                client.setConnectionMode(0); // 0 = NONE
                                 System.out.println(">>> Vehicle auto-connect OFF");
                             } else {
-                                System.out.println("Usage: discover <on|off>");
+                                // Unknown 2-part 'connect' command
+                                System.out.println("Usage: connect <auto|off> or connect specific <vehicleID>");
                             }
+
+                        } else if (command.equals("connect")) {
+                            // Catch 'connect' with wrong number of arguments
+                            System.out.println("Usage: connect <auto|off> or connect specific <vehicleID>");
 
                         } else if (command.equals("disconnect") && parts.length == 2) {
                             String vehicleID = parts[1];

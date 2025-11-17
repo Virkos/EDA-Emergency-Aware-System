@@ -2,6 +2,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+
 import org.eclipse.paho.mqttv5.client.*;
 import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
 import org.eclipse.paho.mqttv5.common.MqttException;
@@ -16,12 +17,42 @@ public class MqttCustomClient {
     private final String statusTopic;
     private final Set<String> initializedVehicles = new HashSet<>();
 
-    boolean autoConnect;
     boolean showDebug;
+
+    // 0 = none, 1 = all, 2 = specific
+    private int connectionMode;
+    final int NONE = 0;
+    final int ALL = 1;
+    final int SPECIFIC = 2;
+    private String nextVehicleIdToConnect;
+
+    public void setNextVehicleIdToConnect(String nextVehicleIdToConnect) {
+        this.nextVehicleIdToConnect = nextVehicleIdToConnect;
+    }
+
+    public void setConnectionMode(int connectionMode) {
+        if (connectionMode == ALL || connectionMode == NONE) {
+            this.connectionMode = connectionMode;
+        } else if (connectionMode == SPECIFIC) {
+            System.err.println("Specific connection mode requires vehicleId");
+        } else {
+            System.err.println("Unknown connection mode");
+        }
+    }
+
+    public void setConnectionMode(int connectionMode, String nextVehicleIdToConnect) {
+        if (connectionMode == SPECIFIC) {
+            this.connectionMode = connectionMode;
+            this.nextVehicleIdToConnect = nextVehicleIdToConnect;
+        } else {
+            System.err.println("This mode does not support vehicleId");
+        }
+    }
 
     public Set<String> getInitializedVehicles() {
         return initializedVehicles;
     }
+
     public void removeInitializedVehicle(String vehicleID) {
         initializedVehicles.remove(vehicleID);
     }
@@ -44,19 +75,23 @@ public class MqttCustomClient {
                     System.out.println("----------------------------------------");
                 }
                 try {
-                    if ( topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
+                    if (topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
                         String[] parts = topic.split("/");
                         String vehicleId = parts[parts.length - 1];
 
-                        if (autoConnect && !initializedVehicles.contains(vehicleId)) {
+                        if (connectionMode == ALL && !initializedVehicles.contains(vehicleId)) {
                             System.out.println(">>> New vehicle discovered: " + vehicleId + ". Connecting and setting up...");
 
                             // Call the new all-in-one setup method
                             RemoteControl.setupVehicle(client, vehicleId);
 
                             initializedVehicles.add(vehicleId);
-                        }
-                        else if (initializedVehicles.contains(vehicleId)) {
+                        } else if (connectionMode == SPECIFIC && vehicleId.equals(nextVehicleIdToConnect)) {
+                            System.out.println(">>> Connecting target vehicle: " + vehicleId);
+                            RemoteControl.setupVehicle(client, vehicleId);
+                            initializedVehicles.add(vehicleId);
+                            connectionMode = NONE;
+                        } else if (initializedVehicles.contains(vehicleId)) {
                             System.out.println(">>> Vehicle lost connection: " + vehicleId + ". Reconnecting...");
                             RemoteControl.setupVehicle(client, vehicleId);
                         }
@@ -89,10 +124,13 @@ public class MqttCustomClient {
 
             @Override
             public void disconnected(MqttDisconnectResponse disconnectResponse) { /* ... */ }
+
             @Override
             public void mqttErrorOccurred(MqttException exception) { /* ... */ }
+
             @Override
             public void deliveryComplete(IMqttToken token) { /* ... */ }
+
             @Override
             public void authPacketArrived(int reasonCode, MqttProperties properties) { /* ... */ }
         });
@@ -121,6 +159,7 @@ public class MqttCustomClient {
         // We removed the "connect: true" from here
         System.out.println("Sent discover on command to host.");
     }
+
     public void stopDiscovery() throws Exception {
         String setupHostsMessage = "{ \"type\": \"discover\", \"payload\": { \"value\": false } }";
         publish(client, "Anki/Hosts/U/I", setupHostsMessage, 1, false);
@@ -146,7 +185,7 @@ public class MqttCustomClient {
     public void shutdown() {
         try {
             System.out.println("Shutting down client...");
-            RemoteControl.setSpeed(0,2000,this.simpleID,this);
+            RemoteControl.setSpeed(0, 2000, this.simpleID, this);
             RemoteControl.disconnectAllVehicles(this);
             publish(client, statusTopic + "/online", "{\"value\":false}", 1, true);
             Thread.sleep(500);

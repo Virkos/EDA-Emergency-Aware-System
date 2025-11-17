@@ -1,6 +1,7 @@
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
+
 import org.eclipse.paho.mqttv5.client.*;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 
@@ -37,6 +38,7 @@ public class RemoteControl {
 
         // We DO NOT subscribe to broadcast topics.
     }
+
     public static void disconnectVehicle(MqttCustomClient client, String vehicleId) throws Exception {
         System.out.println("Disconnecting: " + vehicleId);
         String disconnectMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": false } }";
@@ -44,6 +46,7 @@ public class RemoteControl {
         publish(client.client, topic, disconnectMessage, 1, false);
         client.removeInitializedVehicle(vehicleId);
     }
+
     public static void disconnectAllVehicles(MqttCustomClient client) throws Exception {
         System.out.println("Disconnecting all vehicles");
         Set<String> vehiclesToDisconnect = new HashSet<>(client.getInitializedVehicles());
@@ -65,7 +68,7 @@ public class RemoteControl {
     public static void setSpeed(int velocity, int acceleration, String simpleID, MqttCustomClient client) throws Exception {
         Set<String> activeVehicles = client.getInitializedVehicles();
         for (String vehicleId : activeVehicles) {
-            setSpeed(vehicleId,velocity,acceleration,simpleID,client.client);
+            setSpeed(vehicleId, velocity, acceleration, simpleID, client.client);
         }
     }
 
@@ -85,7 +88,7 @@ public class RemoteControl {
     public static void laneChange(int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, MqttCustomClient client) throws Exception {
         Set<String> activeVehicles = client.getInitializedVehicles();
         for (String vehicleId : activeVehicles) {
-            laneChange(vehicleId,velocity,acceleration,offset,offsetFromCenter,simpleID,client.client);
+            laneChange(vehicleId, velocity, acceleration, offset, offsetFromCenter, simpleID, client.client);
         }
     }
 
@@ -109,7 +112,7 @@ public class RemoteControl {
     public static void lightsControl(String lightID, String effect, int start, int end, int frequency, String simpleID, MqttCustomClient client) throws Exception {
         Set<String> activeVehicles = client.getInitializedVehicles();
         for (String vehicleId : activeVehicles) {
-            lightsControl(vehicleId,lightID,effect,start,end,frequency,simpleID,client.client);
+            lightsControl(vehicleId, lightID, effect, start, end, frequency, simpleID, client.client);
         }
     }
 
