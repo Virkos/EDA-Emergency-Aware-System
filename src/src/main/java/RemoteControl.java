@@ -95,24 +95,28 @@ public class RemoteControl {
     // --- LIGHTS METHODS ---
 
     // Control the lights for a specific vehicle
-    public static void lightsControl(String vehicleID, String lightID, String effect, int start, int end, int frequency, String simpleID, IMqttAsyncClient client) throws Exception {
+    public static void lightsControl(String vehicleID, String lightID, String effect, int start, int end, int frequency, String simpleID, MqttCustomClient client) throws Exception {
         String lightTopic = "RemoteControl/" + simpleID + "/E/vehicles/lights/" + vehicleID;
+
+        // This part defines the {<LightEffect>} object
         String lightEffect = String.format(
                 "{ \"effect\": \"%s\", \"start\": %d, \"end\": %d, \"frequency\": %d }",
                 effect, start, end, frequency
         );
+        // Creates the final payload as: { "lightID": {<LightEffect>} }
+        // e.g. { "frontGreen": { "effect": "steady", "start": 0, ... } }
         String lightMessage = String.format(
-                "{ \"timestamp\": %d, \"value\": { \"%s\": %s } }",
-                System.nanoTime(), lightID, lightEffect
+                "{ \"%s\": %s }",
+                lightID, lightEffect
         );
-        publish(client, lightTopic, lightMessage, 1, false);
+        publish(client.client, lightTopic, lightMessage, 1, false);
     }
 
     // Control the lights for ALL vehicles
     public static void lightsControl(String lightID, String effect, int start, int end, int frequency, String simpleID, MqttCustomClient client) throws Exception {
         Set<String> activeVehicles = client.getInitializedVehicles();
         for (String vehicleId : activeVehicles) {
-            lightsControl(vehicleId, lightID, effect, start, end, frequency, simpleID, client.client);
+            lightsControl(vehicleId,lightID,effect,start,end,frequency,simpleID,client);
         }
     }
 

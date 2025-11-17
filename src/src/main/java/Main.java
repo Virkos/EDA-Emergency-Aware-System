@@ -128,6 +128,50 @@ public class Main {
                             int offset = Integer.parseInt(parts[3]);
                             System.out.println("Sending BROADCAST LANE CHANGE...");
                             RemoteControl.laneChange(vel, acc, offset, 0, simpleID, client);
+                        // Custom Specific: "lights <vehicleID> <lightID> <effect> <start> <end> <frequency>" (7 parts)
+                        } else if (command.equals("lights") && parts.length == 7) {
+                            String vehicleID = parts[1];
+                            String lightID = parts[2];
+                            String effect = parts[3];
+                            int start = Integer.parseInt(parts[4]);
+                            int end = Integer.parseInt(parts[5]);
+                            int frequency = Integer.parseInt(parts[6]);
+
+                            System.out.println("Sending CUSTOM LIGHTS to " + vehicleID);
+                            RemoteControl.lightsControl(vehicleID, lightID, effect, start, end, frequency, simpleID, client);
+
+                            // Custom Broadcast: "lights <lightID> <effect> <start> <end> <frequency>" (6 parts)
+                        } else if (command.equals("lights") && parts.length == 6) {
+                            String lightID = parts[1];
+                            String effect = parts[2];
+                            int start = Integer.parseInt(parts[3]);
+                            int end = Integer.parseInt(parts[4]);
+                            int frequency = Integer.parseInt(parts[5]);
+
+                            System.out.println("Sending BROADCAST CUSTOM LIGHTS...");
+                            RemoteControl.lightsControl(lightID, effect, start, end, frequency, simpleID, client);
+
+                            // Preset Specific: "lights <vehicleID> <presetName>" (3 parts)
+                        } else if (command.equals("lights") && parts.length == 3) {
+                            String vehicleID = parts[1];
+                            String preset = parts[2].toLowerCase();
+                            System.out.println("Sending PRESET " + preset + " to " + vehicleID);
+                            applyLightPreset(vehicleID, preset, simpleID, client, true); // true = specific
+
+                            // Preset Broadcast: "lights <presetName>" (2 parts)
+                        } else if (command.equals("lights") && parts.length == 2) {
+                            String preset = parts[1].toLowerCase();
+                            System.out.println("Sending BROADCAST PRESET " + preset);
+                            applyLightPreset(null, preset, simpleID, client, false); // false = broadcast
+
+                        } else if (command.equals("lights")) {
+                            // Catch-all for wrong 'lights' arguments
+                            System.out.println("--- Lights Command Usage ---");
+                            System.out.println("  lights <presetName>");
+                            System.out.println("  lights <vehicleID> <presetName>");
+                            System.out.println("  lights <lightID> <effect> <start> <end> <frequency>");
+                            System.out.println("  lights <vehicleID> <lightID> <effect> <start> <end> <frequency>");
+                            System.out.println("  Presets: off, steady, police, pulse");
 
                         } else {
                             System.out.println("--- Unknown Command ---");
@@ -163,6 +207,89 @@ public class Main {
             if (client != null) {
                 client.shutdown();
             }
+        }
+    }
+    /**
+     * Helper method to apply predefined light presets.
+     * This method calls the appropriate RemoteControl.lightsControl method
+     * based on whether it's a specific vehicle or a broadcast.
+     * * @param vehicleID      The ID of the vehicle (null for broadcast)
+     * @param preset         The name of the preset (e.g., "off", "police")
+     * @param simpleID       The client's simpleID
+     * @param customClient   The MqttCustomClient
+     * @param isSpecific     Flag to determine which method overload to call
+     */
+    private static void applyLightPreset(String vehicleID, String preset, String simpleID,
+                                         MqttCustomClient customClient,
+                                         boolean isSpecific) throws Exception {
+
+        switch (preset) {
+            case "off":
+                // Turn all 6 lights off (Intensity 0 to 0)
+                if (isSpecific) {
+                    RemoteControl.lightsControl(vehicleID, "frontRed", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "frontGreen", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "tail", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineRed", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineGreen", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineBlue", "off", 0, 0, 0, simpleID, customClient);
+                } else {
+                    RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, customClient);
+                }
+                break;
+
+            case "steady":
+                // Turn tail and engineRed lights on steady (Intensity 15 to 15)
+                if (isSpecific) {
+                    RemoteControl.lightsControl(vehicleID, "tail", "steady", 15, 15, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineRed", "steady", 15, 15, 0, simpleID, customClient);
+                } else {
+                    RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, customClient);
+                }
+                break;
+
+            case "police":
+                // Flash frontRed and engineBlue. Turn others off.
+                if (isSpecific) {
+                    // Turn others off (Intensity 0 to 0)
+                    RemoteControl.lightsControl(vehicleID, "frontGreen", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "tail", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineRed", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineGreen", "off", 0, 0, 0, simpleID, customClient);
+                    // Set strobes (Intensity 0 to 15 animation)
+                    RemoteControl.lightsControl(vehicleID, "frontRed", "strobe", 0, 15, 200, simpleID, customClient);
+                    RemoteControl.lightsControl(vehicleID, "engineBlue", "strobe", 0, 15, 200, simpleID, customClient);
+                } else {
+                    // Turn others off (Intensity 0 to 0)
+                    RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, customClient);
+                    RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, customClient);
+                    // Set strobes (Intensity 0 to 15 animation)
+                    RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, customClient);
+                    RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, customClient);
+                }
+                break;
+
+            case "pulse":
+                // Pulse engineGreen (Intensity 0 to 15 animation)
+                if (isSpecific) {
+                    RemoteControl.lightsControl(vehicleID, "engineGreen", "fade", 0, 15, 100, simpleID, customClient);
+                } else {
+                    RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, customClient);
+                }
+                break;
+
+            default:
+                System.out.println(">>> Unknown preset: " + preset);
+                System.out.println(">>> Available presets: off, steady, police, pulse");
+                break;
         }
     }
 }
