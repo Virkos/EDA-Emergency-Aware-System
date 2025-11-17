@@ -39,6 +39,14 @@ public class Main {
                             } else {
                                 System.out.println("Usage: debug <on|off>");
                             }
+                        } else if (command.equals("discover") && parts.length == 2) {
+                            if (parts[1].equalsIgnoreCase("on") || parts[1].equalsIgnoreCase("start")) {
+                                client.startDiscovery();
+                            } else if (parts[1].equalsIgnoreCase("off") || parts[1].equalsIgnoreCase("stop")) {
+                                client.stopDiscovery();
+                            } else {
+                                System.out.println("Usage: discover <on|off>");
+                            }
 
                             // Handle 'connect specific <vehicleID>' (3 parts)
                         } else if (command.equals("connect") && parts.length == 3) {

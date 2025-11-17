@@ -26,10 +26,6 @@ public class MqttCustomClient {
     final int SPECIFIC = 2;
     private String nextVehicleIdToConnect;
 
-    public void setNextVehicleIdToConnect(String nextVehicleIdToConnect) {
-        this.nextVehicleIdToConnect = nextVehicleIdToConnect;
-    }
-
     public void setConnectionMode(int connectionMode) {
         if (connectionMode == ALL || connectionMode == NONE) {
             this.connectionMode = connectionMode;
