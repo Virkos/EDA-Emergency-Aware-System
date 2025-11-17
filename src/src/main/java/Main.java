@@ -40,13 +40,13 @@ public class Main {
                                 System.out.println("Usage: debug <on|off>");
                             }
 
-                        } else if (command.equals("discover") && parts.length == 2) {
-                            if (parts[1].equalsIgnoreCase("on")) {
-                                client.discoverVehicles = true;
-                                System.out.println(">>> Vehicle discovery ON");
+                        } else if (command.equals("connect") && parts.length == 2) {
+                            if (parts[1].equalsIgnoreCase("auto")) {
+                                client.autoConnect = true;
+                                System.out.println(">>> Vehicle auto-connect ON");
                             } else if (parts[1].equalsIgnoreCase("off")) {
-                                client.discoverVehicles = false;
-                                System.out.println(">>> Vehicle discovery OFF");
+                                client.autoConnect = false;
+                                System.out.println(">>> Vehicle auto-connect OFF");
                             } else {
                                 System.out.println("Usage: discover <on|off>");
                             }

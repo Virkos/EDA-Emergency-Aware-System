@@ -16,7 +16,7 @@ public class MqttCustomClient {
     private final String statusTopic;
     private final Set<String> initializedVehicles = new HashSet<>();
 
-    boolean discoverVehicles;
+    boolean autoConnect;
     boolean showDebug;
 
     public Set<String> getInitializedVehicles() {
@@ -48,7 +48,7 @@ public class MqttCustomClient {
                         String[] parts = topic.split("/");
                         String vehicleId = parts[parts.length - 1];
 
-                        if (discoverVehicles && !initializedVehicles.contains(vehicleId)) {
+                        if (autoConnect && !initializedVehicles.contains(vehicleId)) {
                             System.out.println(">>> New vehicle discovered: " + vehicleId + ". Connecting and setting up...");
 
                             // Call the new all-in-one setup method
@@ -75,6 +75,7 @@ public class MqttCustomClient {
                     System.out.println("Subscribed to vehicle discoveries.");
 
                     // The connect command will be sent *per vehicle*.
+                    //By default, discovery is enabled on start
                     startDiscovery();
 
                     System.out.println("\n--- Client Ready ---");
@@ -113,12 +114,17 @@ public class MqttCustomClient {
         return connOpts;
     }
 
-    // --- RENAMED & FIXED ---
+    // Bluetooth discovery
     public void startDiscovery() throws Exception {
         String setupHostsMessage = "{ \"type\": \"discover\", \"payload\": { \"value\": true } }";
         publish(client, "Anki/Hosts/U/I", setupHostsMessage, 1, false);
         // We removed the "connect: true" from here
-        System.out.println("Sent discover command to host.");
+        System.out.println("Sent discover on command to host.");
+    }
+    public void stopDiscovery() throws Exception {
+        String setupHostsMessage = "{ \"type\": \"discover\", \"payload\": { \"value\": false } }";
+        publish(client, "Anki/Hosts/U/I", setupHostsMessage, 1, false);
+        System.out.println("Sent discover off command to host.");
     }
 
     public void publish(IMqttAsyncClient client, String topic, String content, int qos, boolean retained) throws MqttException {
