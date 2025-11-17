@@ -40,6 +40,14 @@ public class Main {
                                 System.out.println("Usage: debug <on|off>");
                             }
 
+                        } else if (command.equals("discover") && parts.length == 2) {
+                            if (parts[1].equalsIgnoreCase("on") || parts[1].equalsIgnoreCase("start")) {
+                                client.startDiscovery();
+                            } else if (parts[1].equalsIgnoreCase("off") || parts[1].equalsIgnoreCase("stop")) {
+                                client.stopDiscovery();
+                            } else {
+                                System.out.println("Usage: discover <on|off>");
+                            }
                         } else if (command.equals("connect") && parts.length == 2) {
                             if (parts[1].equalsIgnoreCase("auto")) {
                                 client.autoConnect = true;
@@ -51,12 +59,12 @@ public class Main {
                                 System.out.println("Usage: discover <on|off>");
                             }
 
-                        }  else if (command.equals("disconnect") && parts.length == 2) {
+                        } else if (command.equals("disconnect") && parts.length == 2) {
                             String vehicleID = parts[1];
                             System.out.println("Sending DISCONNECT to " + vehicleID);
                             RemoteControl.disconnectVehicle(client, vehicleID);
 
-                        }  else if (command.equals("disconnect") && parts.length == 1) {
+                        } else if (command.equals("disconnect") && parts.length == 1) {
                             System.out.println("Sending DISCONNECT to ALL vehicles...");
                             RemoteControl.disconnectAllVehicles(client);
 
