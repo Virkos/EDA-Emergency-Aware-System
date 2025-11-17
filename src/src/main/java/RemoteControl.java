@@ -48,7 +48,8 @@ public class RemoteControl {
     }
 
     public static void disconnectAllVehicles(MqttCustomClient client) throws Exception {
-        System.out.println("Disconnecting all vehicles");
+        client.setConnectionMode(0);
+        System.out.println("Disconnecting all vehicles, auto-connect may have ben disabled");
         Set<String> vehiclesToDisconnect = new HashSet<>(client.getInitializedVehicles());
         for (String vehicleId : vehiclesToDisconnect) {
             disconnectVehicle(client, vehicleId);
