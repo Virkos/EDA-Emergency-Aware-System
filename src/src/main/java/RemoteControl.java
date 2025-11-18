@@ -19,7 +19,7 @@ public class RemoteControl {
         publish(client, topic, connectMessage, 1, false);
 
         // 2. Set up all subscriptions for that vehicle
-        setupVehicleSubscriptions(client, vehicleId);
+        setupVehicleSubscriptions(client, vehicleId,true);
     }
 
 
@@ -27,20 +27,21 @@ public class RemoteControl {
      * Sets up all subscriptions for a SPECIFIC vehicle.
      * Call this for each vehicle that is discovered.
      */
-    public static void setupVehicleSubscriptions(IMqttAsyncClient client, String vehicleId) throws Exception {
+    public static void setupVehicleSubscriptions(IMqttAsyncClient client, String vehicleId,boolean subscribe) throws Exception {
         System.out.println("Sending VEHICLE subscriptions for: " + vehicleId);
 
         // Subscribe to SPECIFIC topics ONLY
-        lightsSubscription(client, vehicleId, true);
-        laneSubscription(client, vehicleId, true);
-        speedSubscription(client, vehicleId, true);
-        panicLightsSubscription(client, vehicleId, true);
+        lightsSubscription(client, vehicleId, subscribe);
+        laneSubscription(client, vehicleId, subscribe);
+        speedSubscription(client, vehicleId, subscribe);
+        panicLightsSubscription(client, vehicleId, subscribe);
 
         // We DO NOT subscribe to broadcast topics.
     }
 
     public static void disconnectVehicle(MqttCustomClient client, String vehicleId) throws Exception {
         System.out.println("Disconnecting: " + vehicleId);
+        setupVehicleSubscriptions(client.client,vehicleId,false);
         String disconnectMessage = "{ \"type\": \"connect\", \"payload\": { \"value\": false } }";
         String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
         publish(client.client, topic, disconnectMessage, 1, false);
