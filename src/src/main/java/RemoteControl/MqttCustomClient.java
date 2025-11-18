@@ -1,7 +1,6 @@
 package RemoteControl;
 
 import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
 import org.eclipse.paho.mqttv5.client.*;
@@ -88,9 +87,7 @@ public class MqttCustomClient{
         message.setQos(qos);
         message.setRetained(retained);
 
-        IMqttToken token = client.publish(topic, message);
-        // Wait until we know it worked
-        token.waitForCompletion();
+        client.publish(topic, message).waitForCompletion();
         System.out.println("PUBLISH -> " + topic + " | " + content);
     }
     public void publish(String topic, String content, int qos, boolean retained) {
@@ -110,10 +107,6 @@ public class MqttCustomClient{
                 inflightSlots.release();
             }
         });
-    }
-
-    public IMqttAsyncClient getClient() {
-        return this.client;
     }
 
     public String getSimpleID() {
