@@ -1,3 +1,5 @@
+package RemoteControl;
+
 import java.util.Scanner;
 import java.util.Set;
 
@@ -210,12 +212,12 @@ public class Main {
     }
     /**
      * Helper method to apply predefined light presets.
-     * This method calls the appropriate RemoteControl.lightsControl method
+     * This method calls the appropriate RemoteControl.RemoteControl.lightsControl method
      * based on whether it's a specific vehicle or a broadcast.
      * * @param vehicleID      The ID of the vehicle (null for broadcast)
      * @param preset         The name of the preset (e.g., "off", "police")
      * @param simpleID       The client's simpleID
-     * @param customClient   The MqttCustomClient
+     * @param customClient   The RemoteControl.MqttCustomClient
      * @param isSpecific     Flag to determine which method overload to call
      */
     private static void applyLightPreset(String vehicleID, String preset, String simpleID,

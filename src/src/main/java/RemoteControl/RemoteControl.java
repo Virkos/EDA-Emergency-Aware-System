@@ -1,7 +1,7 @@
+package RemoteControl;
+
 import java.util.HashSet;
 import java.util.Set;
-
-import org.eclipse.paho.mqttv5.client.*;
 
 public class RemoteControl {
 
@@ -25,7 +25,7 @@ public class RemoteControl {
      * Sets up all subscriptions for a SPECIFIC vehicle.
      * Call this for each vehicle that is discovered.
      */
-    public static void setupVehicleSubscriptions(MqttCustomClient client, String vehicleId,boolean subscribe){
+    public static void setupVehicleSubscriptions(MqttCustomClient client, String vehicleId, boolean subscribe){
         System.out.println("Sending VEHICLE subscriptions for: " + vehicleId);
 
         // Subscribe to SPECIFIC topics ONLY
@@ -128,46 +128,46 @@ public class RemoteControl {
     }
 
     public static void speedSubscription(MqttCustomClient client, String vehicleId, boolean subscribe) {
-        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/speed/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/speed/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
         String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
         publish(client, topic, speedMessage, 1, false);
     }
 
     public static void speedSubscription(MqttCustomClient client, boolean subscribe) {
-        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/speed\",\"subscribe\":" + subscribe + "}}";
+        String speedMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/speed\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", speedMessage, 1, false);
     }
 
     public static void lightsSubscription(MqttCustomClient client, String vehicleId, boolean subscribe) {
-        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/lights/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/lights/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
         String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
         publish(client, topic, lightMessage, 1, false);
     }
 
     public static void lightsSubscription(MqttCustomClient client, boolean subscribe) {
-        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/lights\",\"subscribe\":" + subscribe + "}}";
+        String lightMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/lights\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", lightMessage, 1, false);
     }
 
     public static void laneSubscription(MqttCustomClient client, String vehicleId, boolean subscribe) {
-        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/laneChange/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/laneChange/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
         String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
         publish(client, topic, laneMessage, 1, false);
     }
 
     public static void laneSubscription(MqttCustomClient client, boolean subscribe) {
-        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/laneChange\",\"subscribe\":" + subscribe + "}}";
+        String laneMessage = "{\"type\":\"laneSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/laneChange\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", laneMessage, 1, false);
     }
 
     public static void panicLightsSubscription(MqttCustomClient client, String vehicleId, boolean subscribe) {
-        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
+        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/panic/" + vehicleId + "\",\"subscribe\":" + subscribe + "}}";
         String topic = String.format("Anki/Vehicles/U/%s/I/remote", vehicleId);
         publish(client, topic, panicMessage, 1, false);
     }
 
     public static void panicLightsSubscription(MqttCustomClient client, boolean subscribe) {
-        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl/+/E/vehicles/panic\",\"subscribe\":" + subscribe + "}}";
+        String panicMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"RemoteControl.RemoteControl/+/E/vehicles/panic\",\"subscribe\":" + subscribe + "}}";
         publish(client, "Anki/Vehicles/U/I", panicMessage, 1, false);
     }
 }

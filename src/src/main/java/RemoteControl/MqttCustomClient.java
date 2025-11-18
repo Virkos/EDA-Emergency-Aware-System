@@ -1,3 +1,5 @@
+package RemoteControl;
+
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
@@ -57,7 +59,7 @@ public class MqttCustomClient{
 
     public MqttCustomClient() throws MqttException, InterruptedException {
         this.simpleID = UUID.randomUUID().toString().substring(0, 8);
-        this.statusTopic = "RemoteControl/U/RemoteControl-" + simpleID + "/E/vehicles";
+        this.statusTopic = "RemoteControl/U/RemoteControl.RemoteControl-" + simpleID + "/E/vehicles";
         String clientId = "mqtt5-remote-control-" + simpleID;
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());
         MqttConnectionOptions connOpts = getMqttConnectionOptions();
