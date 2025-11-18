@@ -21,8 +21,8 @@ public class MqttCustomClient{
     private final Semaphore inflightSlots = new Semaphore(10, true);
 
     public MqttCustomClient() throws MqttException, InterruptedException {
-        this.simpleID = UUID.randomUUID().toString().substring(0, 8);
-        this.statusTopic = "RemoteControl/U/RemoteControl.RemoteControl-" + simpleID + "/E/vehicles";
+        this.simpleID = "GroupD";
+        this.statusTopic = "RemoteControl/U/RemoteControl-" + simpleID;
         String clientId = "mqtt5-remote-control-" + simpleID;
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());
         MqttConnectionOptions connOpts = getMqttConnectionOptions();
