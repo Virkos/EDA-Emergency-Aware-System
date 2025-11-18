@@ -9,7 +9,6 @@ public class Main {
             client = new MqttCustomClient();
 
             // Get the non-static client and ID
-            var mqttClient = client.getClient();
             var simpleID = client.getSimpleID();
 
             // 2. Run the interactive command loop HERE
@@ -104,7 +103,7 @@ public class Main {
                             String vehicleID = parts[1];
                             int velocity = Integer.parseInt(parts[2]);
                             System.out.println("Sending SPEED " + velocity + " to " + vehicleID);
-                            RemoteControl.setSpeed(vehicleID, velocity, 300, simpleID, mqttClient);
+                            RemoteControl.setSpeed(vehicleID, velocity, 300, simpleID, client);
 
                             // Broadcast Speed: "speed <velocity>"
                         } else if (command.equals("speed") && parts.length == 2) {
@@ -119,7 +118,7 @@ public class Main {
                             int acc = Integer.parseInt(parts[3]);
                             int offset = Integer.parseInt(parts[4]);
                             System.out.println("Sending LANE CHANGE to " + vehicleID);
-                            RemoteControl.laneChange(vehicleID, vel, acc, offset, 0, simpleID, mqttClient);
+                            RemoteControl.laneChange(vehicleID, vel, acc, offset, 0, simpleID, client);
 
                             // Broadcast Lane: "lane <vel> <acc> <offset>"
                         } else if (command.equals("lane") && parts.length == 4) {
