@@ -36,7 +36,7 @@ public class EmergencyGUI {
      */
     public EmergencyGUI() {
 
-        JFrame frame = new JFrame("EMERGENCY STOP");
+        JFrame frame = new JFrame("Emergency GUI");
         frame.setSize(500, 500);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setLocationRelativeTo(null);
@@ -146,20 +146,26 @@ public class EmergencyGUI {
      * <p>
      * Updates the UI status label on the Event Dispatch Thread (EDT) upon
      * success or failure.
+     * <strong>Crucial:</strong> This also instantiates and starts the {@link EmergencyService}.
      * </p>
      */
     private void connectMqtt() {
         new Thread(() -> {
             try {
                 statusLabel.setText("Status: Connecting...");
-                mqttClient = new MqttCustomClient("Emergency");
+                mqttClient = new MqttCustomClient("RemoteControl");
+
+                System.out.println("Initializing Emergency service...");
+                EmergencyService service = new EmergencyService(mqttClient);
+                service.startService();
+
                 SwingUtilities.invokeLater(() -> {
-                    statusLabel.setText("Status: ✅ READY");
+                    statusLabel.setText("Status: ready");
                     statusLabel.setForeground(new Color(0, 150, 0));
                 });
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> {
-                    statusLabel.setText("Status: ❌ ERROR");
+                    statusLabel.setText("Status: error");
                     statusLabel.setForeground(Color.RED);
                 });
                 e.printStackTrace();
@@ -186,7 +192,7 @@ public class EmergencyGUI {
 
         try {
             mqttClient.publish(topic, payload, 1, false);
-            System.out.println(">>> 🚨 PANIC SIGNAL SENT: " + topic);
+            System.out.println(">>> Panic signal sent : " + topic);
 
             // Visual feedback on button click (optional beep)
             Toolkit.getDefaultToolkit().beep();

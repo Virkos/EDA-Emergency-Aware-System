@@ -19,15 +19,25 @@ import java.nio.charset.StandardCharsets;
  * or enforces an emergency stop.
  * </p>
  * <p>
- * It utilizes a "Prefix Strategy" to copy and re-broadcast topics, allowing Vehicles
- * to transparently switch to this mediated stream via dynamic orchestration.
+ * <strong>Architectural Note:</strong> This service purely transforms data.
+ * It receives its configuration (which topic to listen to) dynamically via MQTT.
+ * The wiring of vehicles (telling them to listen to this service) is handled by the Orchestrator.
  * </p>
  */
 public class EmergencyService implements MqttCallback {
 
     public final String broker         = "tcp://10.42.0.1:1883";
     public final String serviceID      = "EmergencyService";
-    public final String emergencyTopic = "EmergencyService/RemoteControl";
+
+    // Prefix used for the mediated topics
+    public final String emergencyTopic = "EmergencyService/";
+
+    // Distinct topic for Emergency status
+    public final String statusTopic    = "EmergencyService/S/emergency";
+
+    // The Intent topic where we receive configuration from the Orchestrator
+    public final String configIntentTopic = "EmergencyService/U/I";
+
     private boolean isEmergencyActive  = false;
 
     // Usage of the custom wrapper
@@ -47,57 +57,33 @@ public class EmergencyService implements MqttCallback {
     /**
      * Initializes the service lifecycle.
      * <p>
-     * This method triggers the subscription to remote control events and broadcasts
-     * the orchestration command to re-wire the vehicles to the mediated topic.
+     * This method subscribes to the service's own Intent topic (`EmergencyService/U/I`).
+     * It then waits for the Orchestrator (Xavier) to send the configuration message
+     * containing the input topic to listen to.
      * </p>
      */
     public void startService() {
         try {
-            SubscribeToRemoteControlEvents();
-            setupEmergengySubscription();
-            System.out.println("Service started: Waiting for commands...");
+            this.subscribe(configIntentTopic, 1);
+
+            System.out.println("Service started.");
+            System.out.println("Waiting for configuration on: " + configIntentTopic);
+
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
     /**
-     * Subscribes to the input event stream from all Remote Control units.
-     * <p>
-     * Listens to the topic pattern <code>RemoteControl/+/E/vehicles/#</code>.
-     * </p>
+     * Subscribes to the input event stream (Remote Control) dynamically.
      *
+     * @param topicToListen The topic filter received from the Orchestrator.
      * @throws MqttException If the subscription fails.
      */
-    public void SubscribeToRemoteControlEvents() throws MqttException {
-        String remoteControlTopic = "RemoteControl/+/E/vehicles/#";
+    public void SubscribeToRemoteControlEvents(String topicToListen) throws MqttException {
         // Access the underlying Paho client to perform subscription
-        client.client.subscribe(remoteControlTopic, 1);
-    }
-
-    /**
-     * Orchestrates the dynamic re-wiring of the system.
-     * <p>
-     * Sends an Intent command to all vehicles (<code>Anki/Vehicles/U/I</code>) instructing
-     * them to subscribe to the mediated topics (e.g., <code>EmergencyService/RemoteControl/...</code>)
-     * instead of the direct Remote Control topics.
-     * </p>
-     */
-    public void setupEmergengySubscription() {
-        String emergencySpeedTopic   = "EmergencyService/RemoteControl/+/E/vehicles/speed";
-        String emergencyLightsTopic  = "EmergencyService/RemoteControl/+/E/vehicles/lights";
-
-        String speedSubscribeMessage = "{\"type\":\"speedSubscription\",\"payload\":{\"topic\":\"" + emergencySpeedTopic + "\",\"subscribe\":true}}";
-        String lightSubscribeMessage = "{\"type\":\"lightsSubscription\",\"payload\":{\"topic\":\"" + emergencyLightsTopic + "\",\"subscribe\":true}}";
-
-        String targetTopic = "Anki/Vehicles/U/I";
-
-        try {
-            this.publish(targetTopic, speedSubscribeMessage, 1, false);
-            this.publish(targetTopic, lightSubscribeMessage, 1, false);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        client.client.subscribe(topicToListen, 1);
+        System.out.println("Configuration Applied: Now mediating topic " + topicToListen);
     }
 
     /**
@@ -141,6 +127,11 @@ public class EmergencyService implements MqttCallback {
 
     /**
      * Callback method triggered when a message arrives from the MQTT broker.
+     * <p>
+     * Handles two types of messages:
+     * 1. Configuration Intents (on `EmergencyService/U/I`).
+     * 2. Remote Control Events (on the configured input topic).
+     * </p>
      *
      * @param topic   The topic name on which the message was published.
      * @param message The actual message payload.
@@ -149,7 +140,20 @@ public class EmergencyService implements MqttCallback {
     @Override
     public void messageArrived(String topic, MqttMessage message) throws Exception {
         String payload = new String(message.getPayload(), StandardCharsets.UTF_8);
-        processRemoteControlMessage(topic, payload);
+
+        // CASE 1: Configuration Message (Dynamic Topic)
+        if (topic.equals(configIntentTopic)) {
+            // We expect the payload to contain the topic to listen to.
+            // Simple check to ensure it looks like a valid RemoteControl topic
+            if (payload.contains("RemoteControl")) {
+                String topicToListen = "RemoteControl/+/E/vehicles/#";
+
+                SubscribeToRemoteControlEvents(topicToListen);
+            }
+        }
+        else {
+            processRemoteControlMessage(topic, payload);
+        }
     }
 
     /**
@@ -170,19 +174,22 @@ public class EmergencyService implements MqttCallback {
                 return;
             }
             String remoteControlID = parts[1];
-            String intentType = parts[4];
+            String intentType      = parts[4];
 
             if (intentType.equalsIgnoreCase("panic")) {
                 System.out.println("Panic received : " + remoteControlID);
                 isEmergencyActive = true;
 
+                this.publish(statusTopic, "{\"emergency\":true}", 1, true);
+
+                // Force Stop on the mediated speed topic (Physical Action)
                 String stopPayload = "{\"velocity\": 0, \"acceleration\": 2000}";
                 String stopTopic = "EmergencyService/RemoteControl/" + remoteControlID + "/E/vehicles/speed";
                 this.publish(stopTopic, stopPayload, 1, false);
                 return;
             }
 
-            // Logical trigger : speed or light
+            // Mediation Logic
             if (isEmergencyActive) {
                 if (intentType.equalsIgnoreCase("speed")) {
                     System.out.println("Emergency (" + intentType + ") -> STOP !");
@@ -194,7 +201,6 @@ public class EmergencyService implements MqttCallback {
             } else {
                 System.out.println("Mediation : " + intentType);
                 String mediationTopic = "EmergencyService/" + receivedTopic;
-
                 this.publish(mediationTopic, payload, 1, false);
             }
         } catch (Exception e) {
