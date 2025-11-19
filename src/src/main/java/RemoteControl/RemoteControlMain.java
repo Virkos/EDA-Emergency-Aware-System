@@ -9,7 +9,7 @@ import java.util.Scanner;
  * command-line loop.
  * </p>
  */
-public class Main {
+public class RemoteControlMain {
 
     /**
      * Main execution loop.
