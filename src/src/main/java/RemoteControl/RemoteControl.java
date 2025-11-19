@@ -12,8 +12,8 @@ public class RemoteControl {
     /**
      * Sends a speed control command to a specific vehicle or broadcast target.
      *
-     * @param velocity     The target speed in mm/s.
-     * @param acceleration The acceleration in mm/s^2.
+     * @param velocity     The target speed in mm/s (I guess?).
+     * @param acceleration The acceleration in mm/s^2 (I guess?).
      * @param simpleID     The unique identifier of the client (used in the topic path).
      * @param client       The MQTT client instance used to publish the message.
      */
