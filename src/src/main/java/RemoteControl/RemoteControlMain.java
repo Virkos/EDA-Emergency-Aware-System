@@ -1,25 +1,92 @@
 package RemoteControl;
 
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+
 import java.util.Scanner;
 
 /**
- * Entry point for the Remote Control MQTT CLI application.
+ * Dual-mode Entry point for the Remote Control application.
  * <p>
- * This class initializes the {@link MqttCustomClient} and runs an interactive
- * command-line loop.
+ * Usage:
+ * 1. GUI Mode (Default): Run without arguments.
+ * 2. CLI Mode: Run with argument "no-gui".
  * </p>
  */
-public class RemoteControlMain {
+public class RemoteControlMain extends Application {
 
-    /**
-     * Main execution loop.
-     *
-     * @param args Command line arguments.
-     */
+    // --- JAVA FX ENTRY POINT (GUI MODE) ---
+
+    private MqttCustomClient guiClient;
+
+    @Override
+    public void start(Stage stage) {
+        try {
+            // 1. Connect to MQTT
+            guiClient = new MqttCustomClient("RemoteControl-GUI");
+
+            // 2. Load FXML
+            FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
+            Scene scene = new Scene(fxmlLoader.load());
+
+            // 3. Inject Client into Controller
+            RemoteControlGUI controller = fxmlLoader.getController();
+            controller.setMqttClient(guiClient);
+
+            // 4. Setup Window
+            stage.setTitle("Hyperdrive Remote - " + guiClient.getSimpleID());
+            stage.setScene(scene);
+
+            // 5. Keyboard Shortcuts (Optional but recommended)
+            scene.setOnKeyPressed(event -> {
+                switch (event.getCode()) {
+                    case A -> controller.handleLaneLeft();
+                    case D -> controller.handleLaneRight();
+                    case W, UP -> controller.increaseSpeed();
+                    case S, DOWN -> controller.decreaseSpeed();
+                    case ENTER, SPACE -> controller.handleUpdateSpeed();
+                }
+            });
+
+            // 6. Handle Clean Shutdown
+            stage.setOnCloseRequest(event -> {
+                System.out.println("Closing GUI...");
+                if (guiClient != null) guiClient.shutdown();
+                Platform.exit();
+                System.exit(0);
+            });
+
+            stage.show();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.err.println("GUI Init Failed: " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    // --- MAIN ENTRY POINT (THE SWITCH) ---
+
     public static void main(String[] args) {
+        // Check for "no-gui" argument
+        if (args.length > 0 && args[0].equalsIgnoreCase("no-gui")) {
+            System.out.println(">>> Starting in CLI Mode (No GUI) <<<");
+            runConsoleMode();
+        } else {
+            System.out.println(">>> Starting in GUI Mode <<<");
+            launch(args);
+        }
+    }
+
+    // --- CLI MODE LOGIC (Original Code) ---
+
+    private static void runConsoleMode() {
         MqttCustomClient client = null;
         try {
-            client = new MqttCustomClient("RemoteControl");
+            client = new MqttCustomClient("RemoteControl-CLI");
             var simpleID = client.getSimpleID();
             System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
 
@@ -34,7 +101,6 @@ public class RemoteControlMain {
                     String command = parts[0].toLowerCase();
 
                     try {
-                        // Java 14+ Switch syntax for cleaner logic
                         switch (command) {
                             case "stop" -> {
                                 System.out.println("Sending BROADCAST STOP...");
@@ -71,7 +137,6 @@ public class RemoteControlMain {
                             }
                             case "lights" -> {
                                 if (parts.length == 6) {
-                                    // Custom: "lights <lightID> <effect> <start> <end> <frequency>"
                                     String lightID = parts[1];
                                     String effect = parts[2];
                                     int start = Integer.parseInt(parts[3]);
@@ -81,27 +146,18 @@ public class RemoteControlMain {
                                     RemoteControl.lightsControl(lightID, effect, start, end, frequency, simpleID, client);
 
                                 } else if (parts.length == 2) {
-                                    // Preset: "lights <presetName>"
                                     String preset = parts[1].toLowerCase();
                                     System.out.println("Sending PRESET " + preset);
                                     applyLightPreset(preset, simpleID, client);
-
                                 } else {
-                                    // Help
                                     System.out.println("--- Lights Command Usage ---");
                                     System.out.println("  lights <presetName>");
                                     System.out.println("  lights <lightID> <effect> <start> <end> <frequency>");
-                                    System.out.println("  Presets: off, steady, police, pulse");
                                 }
                             }
                             default -> {
                                 System.out.println("--- Unknown Command ---");
-                                System.out.println("Examples:");
-                                System.out.println("  stop");
-                                System.out.println("  speed <velocity>");
-                                System.out.println("  lane <vel> <acc> <offset>");
-                                System.out.println("  debug <on|off>");
-                                System.out.println("  exit");
+                                System.out.println("Examples: stop, speed <vel>, lane <vel> <acc> <offset>, debug <on|off>, exit");
                             }
                         }
                     } catch (NumberFormatException e) {
@@ -123,14 +179,9 @@ public class RemoteControlMain {
     }
 
     /**
-     * Helper method to apply predefined light presets.
-     *
-     * @param preset       The name of the preset (e.g., "off", "steady", "police", "pulse").
-     * @param simpleID     The client's simpleID.
-     * @param customClient The MqttCustomClient instance.
+     * Helper method for CLI light presets
      */
     private static void applyLightPreset(String preset, String simpleID, MqttCustomClient customClient) {
-        // Classic switch is fine here, or could use enhanced switch for brevity
         switch (preset) {
             case "off" -> {
                 RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, customClient);
@@ -153,10 +204,7 @@ public class RemoteControlMain {
                 RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, customClient);
             }
             case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, customClient);
-            default -> {
-                System.out.println(">>> Unknown preset: " + preset);
-                System.out.println(">>> Available presets: off, steady, police, pulse");
-            }
+            default -> System.out.println(">>> Unknown preset: " + preset);
         }
     }
 }

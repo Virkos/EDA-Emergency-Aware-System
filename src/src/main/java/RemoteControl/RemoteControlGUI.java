@@ -1,77 +1,133 @@
 package RemoteControl;
 
 import javafx.fxml.FXML;
-import javafx.scene.*;
-import javafx.scene.control.*;
+import javafx.scene.control.Slider;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.Pane;
 
 public class RemoteControlGUI {
 
-    @FXML
-    private Button button_speed_1;
+    // --- 1. DECLARATIONS ---
 
     @FXML
-    private Button button_lane_L_2;
+    private Pane backgroundPane; // Reference to the main window background
 
     @FXML
-    private Button button_lane_R_3;
+    private Slider speedSlider;
 
     @FXML
-    private Button button_speed_4;
+    private ToggleButton sportModeToggle;
+
+    private MqttCustomClient client;
+    private String simpleID;
+
+    // --- 2. INITIALIZATION ---
+
+    public void setMqttClient(MqttCustomClient client) {
+        this.client = client;
+        this.simpleID = client.getSimpleID();
+    }
+
+    // --- 3. ACTIONS ---
 
     @FXML
-    private RadioButton radiobutton_discoverall_1;
+    void handleUpdateSpeed() {
+        if (client == null) {
+            System.out.println("Error: No MQTT connection");
+            return;
+        }
+        int velocity = (int) speedSlider.getValue();
 
-    @FXML
-    private ChoiceBox choicebox_1;
+        // Check Sport Mode to potentially adjust acceleration
+        int acceleration = sportModeToggle.isSelected() ? 1000 : 300;
 
-    @FXML
-    private Label label_connecttoAllvehicles_1;
+        System.out.println("Sending Speed: " + velocity + " (Acc: " + acceleration + ")");
+        RemoteControl.setSpeed(velocity, acceleration, simpleID, client);
+    }
+    /**
+     * Increases the slider value by the Block Increment amount (e.g., +50).
+     */
+    public void increaseSpeed() {
+        if (speedSlider != null) {
+            speedSlider.increment();
+            // Optional: Auto-send command when moving via keyboard?
+            // handleUpdateSpeed();
+        }
+    }
 
-    @FXML
-    private Button button_button_5;
-
-    @FXML
-    private Label label_connecttospecificvehicle_2;
-
-    @FXML
-    private Button button_frontLights_6;
-
-    @FXML
-    private Button button_backLights_7;
-
-    @FXML
-    private void handleButton_speed_1() {
-        // TODO: implement
+    /**
+     * Decreases the slider value.
+     */
+    public void decreaseSpeed() {
+        if (speedSlider != null) {
+            speedSlider.decrement();
+            // Optional: handleUpdateSpeed();
+        }
     }
 
     @FXML
-    private void handleButton_lane_L_2() {
-        // TODO: implement
+    private void handleSportMode() {
+        if (sportModeToggle.isSelected()) {
+            System.out.println("Sport Mode: ON");
+            // Change background to light RED
+            backgroundPane.setStyle("-fx-background-color: #f03e3e;");
+        } else {
+            System.out.println("Sport Mode: OFF");
+            // Reset to default background (remove specific style)
+            backgroundPane.setStyle("");
+        }
     }
 
     @FXML
-    private void handleButton_lane_R_3() {
-        // TODO: implement
+    void handleLaneLeft() {
+        if (client == null) return;
+        System.out.println("Lane Change: LEFT");
+        RemoteControl.laneChange(300, 300, -10, 0, simpleID, client);
     }
 
     @FXML
-    private void handleButton_speed_4() {
-        // TODO: implement
+    void handleLaneRight() {
+        if (client == null) return;
+        System.out.println("Lane Change: RIGHT");
+        RemoteControl.laneChange(300, 300, 10, 0, simpleID, client);
     }
 
-    @FXML
-    private void handleButton_button_5() {
-        // TODO: implement
-    }
+    // --- LIGHT PRESETS ---
 
-    @FXML
-    private void handleButton_frontLights_6() {
-        // TODO: implement
-    }
+    @FXML private void handleLightsOff() { applyLightPreset("off"); }
+    @FXML private void handleLightsSteady() { applyLightPreset("steady"); }
+    @FXML private void handleLightsPolice() { applyLightPreset("police"); }
+    @FXML private void handleLightsPulse() { applyLightPreset("pulse"); }
 
-    @FXML
-    private void handleButton_backLights_7() {
-        // TODO: implement
-    }
+    /**
+     * Replicates the preset logic from RemoteControlMain
+     */
+    private void applyLightPreset(String preset) {
+        if (client == null) return;
+        System.out.println("Applying Light Preset: " + preset);
 
+        switch (preset) {
+            case "off" -> {
+                RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, client);
+            }
+            case "steady" -> {
+                RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, client);
+                RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, client);
+            }
+            case "police" -> {
+                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, client);
+                RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, client);
+            }
+            case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, client);
+        }
+    }
 }
