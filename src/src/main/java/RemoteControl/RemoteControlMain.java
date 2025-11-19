@@ -19,8 +19,9 @@ public class RemoteControlMain {
     public static void main(String[] args) {
         MqttCustomClient client = null;
         try {
-            client = new MqttCustomClient();
+            client = new MqttCustomClient("RemoteControl");
             var simpleID = client.getSimpleID();
+            System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
 
             try (Scanner scanner = new Scanner(System.in)) {
                 while (true) {

@@ -152,7 +152,7 @@ public class EmergencyGUI {
         new Thread(() -> {
             try {
                 statusLabel.setText("Status: Connecting...");
-                mqttClient = new MqttCustomClient();
+                mqttClient = new MqttCustomClient("Emergency");
                 SwingUtilities.invokeLater(() -> {
                     statusLabel.setText("Status: ✅ READY");
                     statusLabel.setForeground(new Color(0, 150, 0));

@@ -24,7 +24,7 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
  * </p>
  */
 public class MqttCustomClient {
-    public static final String broker = "tcp://10.42.0.1:1883";
+    public static final String broker = "tcp://localhost:1883";
 
     public final String simpleID;
     public final IMqttAsyncClient client;
@@ -51,10 +51,10 @@ public class MqttCustomClient {
      * @throws MqttException        If an error occurs during client creation.
      * @throws InterruptedException If the thread is interrupted while waiting for connection.
      */
-    public MqttCustomClient() throws MqttException, InterruptedException {
+    public MqttCustomClient(String type) throws MqttException, InterruptedException {
         this.simpleID = "GroupD";
-        this.statusTopic = "RemoteControl/U/RemoteControl-" + simpleID;
-        String clientId = "mqtt5-remote-control-" + simpleID;
+        this.statusTopic = type + "/U/"+ type + "-" + simpleID;
+        String clientId = type + "-" + simpleID;
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());
         MqttConnectionOptions connOpts = getMqttConnectionOptions();
 
@@ -77,7 +77,6 @@ public class MqttCustomClient {
                 try {
                     publish(statusTopic + "/online", "{\"value\":true}", 1, true);
                     System.out.println("\n--- Client Ready ---");
-                    System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
 
                 } catch (Exception e) {
                     System.err.println("Error in post-connection setup: " + e.getMessage());
