@@ -9,22 +9,55 @@ import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
-public class MqttCustomClient{
+/**
+ * A wrapper around the Eclipse Paho MQTT v5 Async Client.
+ * <p>
+ * This class handles connection establishment, automatic reconnection,
+ * payload encoding, and asynchronous publishing.
+ * </p>
+ * <h2>Java 21 Feature Usage</h2>
+ * <p>
+ * This client leverages <strong>Virtual Threads</strong> (Project Loom) via
+ * {@link java.lang.Thread#ofVirtual()} to handle publishing tasks.
+ * This allows for high-throughput, blocking-style code without consuming
+ * OS-level threads for every operation.
+ * </p>
+ */
+public class MqttCustomClient {
     public static final String broker = "tcp://10.42.0.1:1883";
 
     public final String simpleID;
     public final IMqttAsyncClient client;
     private final String statusTopic;
 
+    /**
+     * Toggles console output for incoming messages.
+     */
     boolean showDebug;
+
+    /**
+     * Semaphore to limit the number of concurrent publish attempts.
+     * Even with Virtual Threads, we limit "in-flight" messages to prevent
+     * flooding the MQTT client's internal buffer.
+     */
     private final Semaphore inflightSlots = new Semaphore(10, true);
 
+    /**
+     * Constructs a new MqttCustomClient, initializes the Paho client, and connects to the broker.
+     * <p>
+     * This constructor blocks until the connection is complete.
+     * </p>
+     *
+     * @throws MqttException        If an error occurs during client creation.
+     * @throws InterruptedException If the thread is interrupted while waiting for connection.
+     */
     public MqttCustomClient() throws MqttException, InterruptedException {
         this.simpleID = "GroupD";
         this.statusTopic = "RemoteControl/U/RemoteControl-" + simpleID;
         String clientId = "mqtt5-remote-control-" + simpleID;
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());
         MqttConnectionOptions connOpts = getMqttConnectionOptions();
+
         client.setCallback(new MqttCallback() {
             @Override
             public void messageArrived(String topic, MqttMessage message) {
@@ -90,7 +123,16 @@ public class MqttCustomClient{
         client.publish(topic, message).waitForCompletion();
         System.out.println("PUBLISH -> " + topic + " | " + content);
     }
+
+    /**
+     * Publishes a message to a topic asynchronously using a Virtual Thread.
+     * * @param topic    The destination topic.
+     * @param content  The payload string.
+     * @param qos      Quality of Service.
+     * @param retained Retain flag.
+     */
     public void publish(String topic, String content, int qos, boolean retained) {
+        // Using Java 21 Virtual Threads
         Thread.ofVirtual().start(() -> {
             if (!client.isConnected()) {
                 System.err.println(">>> Abort (Client disconnected) : " + topic);
