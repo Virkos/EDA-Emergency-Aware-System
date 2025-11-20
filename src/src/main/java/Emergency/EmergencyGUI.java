@@ -214,6 +214,11 @@ public class EmergencyGUI {
             statusLabel.setForeground(Color.GREEN);
             statusLabel.setText("Status: Emergency disabled");
             Toolkit.getDefaultToolkit().beep();
+
+            String lightTopic = "EmergencyService/" + GUI_ID + "/E/vehicles/lights";
+            String lightPayload = "{ \"tail\": { \"effect\": \"fade\", \"start\": 15, \"end\": 0, \"frequency\": 0 } }";
+
+            mqttClient.publish(lightTopic, lightPayload, 1, false);
         }
     }
 
