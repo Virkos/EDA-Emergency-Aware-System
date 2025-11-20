@@ -190,11 +190,17 @@ public class EmergencyGUI {
         String topic = "EmergencyService/" + GUI_ID + "/E/vehicles/panic";
         String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
 
+        String lightTopic = "EmergencyService/" + GUI_ID + "/E/vehicles/lights";
+        String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
         try {
             mqttClient.publish(topic, payload, 1, false);
+            mqttClient.publish(lightTopic, lightPayload, 1, false);
             System.out.println(">>> Panic signal sent : " + topic);
+            System.out.println(">>> Emergency Lights sent : " + lightTopic);
 
             // Visual feedback on button click (optional beep)
+            statusLabel.setText("Status: Emergency activated");
+            statusLabel.setForeground(Color.RED);
             Toolkit.getDefaultToolkit().beep();
 
         } catch (Exception e) {

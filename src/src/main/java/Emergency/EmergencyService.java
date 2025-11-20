@@ -233,7 +233,14 @@ public class EmergencyService implements MqttCallback {
                 String stopPayload = "{\"velocity\": 0, \"acceleration\": 2000}";
                 String stopTopic = "EmergencyService/RemoteControl/" + remoteControlID + "/E/vehicles/speed";
                 this.publish(stopTopic, stopPayload, 1, false);
+
+                String lightTopic = "EmergencyService/RemoteControl/" + remoteControlID + "/E/vehicles/lights";
+                String tailLightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
+
+                this.publish(lightTopic, tailLightPayload, 1, false);
                 return;
+
+
             }
 
             // Mediation Logic
