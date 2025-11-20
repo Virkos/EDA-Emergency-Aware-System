@@ -9,6 +9,8 @@ import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Service responsible for mediating communication between the Remote Control and Vehicles
@@ -39,6 +41,8 @@ public class EmergencyService implements MqttCallback {
     public final String configIntentTopic = "EmergencyService/U/I";
 
     private boolean isEmergencyActive  = false;
+
+    public record Command(String topic, boolean isSubscribe) {}
 
     // Usage of the custom wrapper
     public final MqttCustomClient client;
@@ -80,10 +84,14 @@ public class EmergencyService implements MqttCallback {
      * @param topicToListen The topic filter received from the Orchestrator.
      * @throws MqttException If the subscription fails.
      */
-    public void SubscribeToRemoteControlEvents(String topicToListen) throws MqttException {
+    public void subscribeToRemoteControlEvents(String topicToListen) throws MqttException {
         // Access the underlying Paho client to perform subscription
         client.client.subscribe(topicToListen, 1);
         System.out.println("Configuration Applied: Now mediating topic " + topicToListen);
+    }
+    public void unSubscribeFromRemoteControlEvents(String topicToListen) throws MqttException {
+        client.client.unsubscribe(topicToListen);
+        System.out.println("Unsubscribed from topic " + topicToListen);
     }
 
     /**
@@ -143,17 +151,54 @@ public class EmergencyService implements MqttCallback {
 
         // CASE 1: Configuration Message (Dynamic Topic)
         if (topic.equals(configIntentTopic)) {
-            // We expect the payload to contain the topic to listen to.
-            // Simple check to ensure it looks like a valid RemoteControl topic
-            if (payload.contains("RemoteControl")) {
-                String topicToListen = "RemoteControl/+/E/vehicles/#";
+            Optional<Command> commandOpt = parsePayload(payload);
 
-                SubscribeToRemoteControlEvents(topicToListen);
-            }
+            commandOpt.ifPresentOrElse(cmd -> {
+                        try {
+                            if (cmd.isSubscribe()) {
+                                // TRUE -> Subscribe
+                                subscribeToRemoteControlEvents(cmd.topic());
+                            } else {
+                                // FALSE -> Unsubscribe
+                                unSubscribeFromRemoteControlEvents(cmd.topic());
+                            }
+                        } catch (Exception e) {
+                            System.err.println("Failed to update configuration: " + e.getMessage());
+                        }
+                    },
+                    () -> System.err.println("Ignored invalid config payload: " + payload));
         }
+        // CASE 2: Remote Control Events
         else {
             processRemoteControlMessage(topic, payload);
         }
+    }
+    public static Optional<Command> parsePayload(String payload) {
+        // Check for keyword existence first (fast check)
+        if (!payload.contains("subscribe")) {
+            return Optional.empty();
+        }
+
+        // Regex to extract values.
+        // (?m) enables multiline mode.
+        // We look for "topic:", capture the text, then "subscribe:", capture true/false.
+        var pattern = Pattern.compile("(?m)topic:\\s*(.*?)\\s*subscribe:\\s*(true|false)");
+        var matcher = pattern.matcher(payload);
+
+        if (matcher.find()) {
+            // Extract topic (group 1)
+            String rawTopic = matcher.group(1).trim();
+
+            // Handle the "null" string literal or actual text
+            String topic = "null".equalsIgnoreCase(rawTopic) ? null : rawTopic;
+
+            // Extract boolean (group 2) - parseBoolean is safe (returns false if not "true")
+            boolean isSubscribe = Boolean.parseBoolean(matcher.group(2));
+
+            return Optional.of(new Command(topic, isSubscribe));
+        }
+
+        return Optional.empty();
     }
 
     /**
