@@ -125,6 +125,8 @@ public class EmergencyService implements MqttCallback {
     public void authPacketArrived(int reasonCode, MqttProperties properties) {
     }
 
+
+
     /**
      * Callback method triggered when a message arrives from the MQTT broker.
      * <p>

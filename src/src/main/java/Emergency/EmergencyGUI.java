@@ -153,7 +153,7 @@ public class EmergencyGUI {
         new Thread(() -> {
             try {
                 statusLabel.setText("Status: Connecting...");
-                mqttClient = new MqttCustomClient("RemoteControl");
+                mqttClient = new MqttCustomClient("EmergencyService");
 
                 System.out.println("Initializing Emergency service...");
                 EmergencyService service = new EmergencyService(mqttClient);
@@ -187,7 +187,7 @@ public class EmergencyGUI {
             return;
         }
 
-        String topic = "RemoteControl/" + GUI_ID + "/E/vehicles/panic";
+        String topic = "EmergencyService/" + GUI_ID + "/E/vehicles/panic";
         String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
 
         try {
