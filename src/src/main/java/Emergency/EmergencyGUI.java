@@ -26,6 +26,7 @@ public class EmergencyGUI {
 
     /** Label to display the current connection status to the user. */
     private JLabel statusLabel;
+    static boolean isEmergencyActive  = false;
 
     /**
      * Initializes the Emergency GUI.
@@ -186,25 +187,33 @@ public class EmergencyGUI {
             JOptionPane.showMessageDialog(null, "Error: No MQTT Connection!");
             return;
         }
+        if (!isEmergencyActive) {
+            isEmergencyActive = true;
+            String topic = "EmergencyService/" + GUI_ID + "/E/vehicles/panic";
+            String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
 
-        String topic = "EmergencyService/" + GUI_ID + "/E/vehicles/panic";
-        String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
+            String lightTopic = "EmergencyService/" + GUI_ID + "/E/vehicles/lights";
+            String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
+            try {
+                mqttClient.publish(topic, payload, 1, false);
+                mqttClient.publish(lightTopic, lightPayload, 1, false);
+                System.out.println(">>> Panic signal sent : " + topic);
+                System.out.println(">>> Emergency Lights sent : " + lightTopic);
 
-        String lightTopic = "EmergencyService/" + GUI_ID + "/E/vehicles/lights";
-        String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
-        try {
-            mqttClient.publish(topic, payload, 1, false);
-            mqttClient.publish(lightTopic, lightPayload, 1, false);
-            System.out.println(">>> Panic signal sent : " + topic);
-            System.out.println(">>> Emergency Lights sent : " + lightTopic);
+                // Visual feedback on button click (optional beep)
+                statusLabel.setText("Status: Emergency activated");
+                statusLabel.setForeground(Color.RED);
+                Toolkit.getDefaultToolkit().beep();
 
-            // Visual feedback on button click (optional beep)
-            statusLabel.setText("Status: Emergency activated");
-            statusLabel.setForeground(Color.RED);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+        else {
+            isEmergencyActive = false;
+            statusLabel.setForeground(Color.GREEN);
+            statusLabel.setText("Status: Emergency disabled");
             Toolkit.getDefaultToolkit().beep();
-
-        } catch (Exception e) {
-            e.printStackTrace();
         }
     }
 

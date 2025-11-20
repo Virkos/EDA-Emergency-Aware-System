@@ -40,7 +40,7 @@ public class EmergencyService implements MqttCallback {
     // The Intent topic where we receive configuration from the Orchestrator
     public final String configIntentTopic = "EmergencyService/U/I";
 
-    private boolean isEmergencyActive  = false;
+    boolean isEmergencyActive  = false;
 
     public record Command(String topic, boolean isSubscribe) {}
 
@@ -215,51 +215,18 @@ public class EmergencyService implements MqttCallback {
      * @param payload       The content of the message.
      */
     public void processRemoteControlMessage(String receivedTopic, String payload) {
-        try {
-            String[] parts = receivedTopic.split("/");
-            if (parts.length < 5) {
+            if (EmergencyGUI.isEmergencyActive){
+                System.out.println("EmergencyService : message blocked");
                 return;
-            }
-            String remoteControlID = parts[1];
-            String intentType      = parts[4];
-
-            if (intentType.equalsIgnoreCase("panic")) {
-                System.out.println("Panic received : " + remoteControlID);
-                isEmergencyActive = true;
-
-                this.publish(statusTopic, "{\"emergency\":true}", 1, true);
-
-                // Force Stop on the mediated speed topic (Physical Action)
-                String stopPayload = "{\"velocity\": 0, \"acceleration\": 2000}";
-                String stopTopic = "EmergencyService/RemoteControl/" + remoteControlID + "/E/vehicles/speed";
-                this.publish(stopTopic, stopPayload, 1, false);
-
-                String lightTopic = "EmergencyService/RemoteControl/" + remoteControlID + "/E/vehicles/lights";
-                String tailLightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
-
-                this.publish(lightTopic, tailLightPayload, 1, false);
-                return;
-
-
-            }
-
-            // Mediation Logic
-            if (isEmergencyActive) {
-                if (intentType.equalsIgnoreCase("speed")) {
-                    System.out.println("Emergency (" + intentType + ") -> STOP !");
-
-                    String stopPayload = "{\"velocity\": 0, \"acceleration\": 2000}";
-                    String stopTopic = "EmergencyService/RemoteControl/" + remoteControlID + "/E/vehicles/speed";
-                    this.publish(stopTopic, stopPayload, 1, false);
-                }
             } else {
-                System.out.println("Mediation : " + intentType);
                 String mediationTopic = "EmergencyService/" + receivedTopic;
-                this.publish(mediationTopic, payload, 1, false);
+                try {
+                    this.publish(mediationTopic, payload, 1, false);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+
     }
 
     /**
