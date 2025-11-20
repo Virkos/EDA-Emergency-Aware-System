@@ -82,14 +82,14 @@ public class RemoteControlGUI {
     void handleLaneLeft() {
         if (client == null) return;
         System.out.println("Lane Change: LEFT");
-        RemoteControl.laneChange(300, 300, -10, 0, simpleID, client);
+        RemoteControl.laneChange(300, 300, -15, 0, simpleID, client);
     }
 
     @FXML
     void handleLaneRight() {
         if (client == null) return;
         System.out.println("Lane Change: RIGHT");
-        RemoteControl.laneChange(300, 300, 10, 0, simpleID, client);
+        RemoteControl.laneChange(300, 300, 15, 0, simpleID, client);
     }
 
     // --- LIGHT PRESETS ---
