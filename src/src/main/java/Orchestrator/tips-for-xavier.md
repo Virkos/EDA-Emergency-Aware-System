@@ -54,11 +54,11 @@ Il est nécessaire de dire aux véhicules d'écouter (s'abonner) aux topics publ
       }
     }
     ```
-
+Indépendement de s'il s'agit d'event normal ou d'urgence le type est le même.
 > **⚠️ Attention au Trailing Slash :**
 > Le chemin du topic est **sensible à la casse et au format exact**.
 > `.../speed/` **n'est pas égal à** `.../speed`.
-> Vérifier impérativement dans le code "Edison" comment les événements sont publiés pour correspondre exactement.
+> Vérifier impérativement dans le code d'Edison comment les événements sont publiés pour correspondre exactement.
 
 ## 4. Configuration de l'Emergency Service
 
