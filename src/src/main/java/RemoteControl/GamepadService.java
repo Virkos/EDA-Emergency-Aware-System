@@ -128,7 +128,7 @@ public class GamepadService {
                     comp.getIdentifier() == Component.Identifier.Axis.Z) {
                 steerInput = comp.getPollData();
             }
-            if (comp.getIdentifier() == Component.Identifier.Button._0) {
+            if (comp.getIdentifier() == Component.Identifier.Button.A) {
                 if (comp.getPollData() == 1.0f) {
                     RemoteControl.setSpeed(0, 2000, simpleID, client);
                     System.out.println(">>> GAMEPAD: EMERGENCY STOP");
