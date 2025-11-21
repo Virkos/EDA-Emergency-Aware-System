@@ -27,20 +27,8 @@ import java.util.regex.Pattern;
  * </p>
  */
 public class EmergencyService implements MqttCallback {
-
-    public final String broker         = "tcp://10.42.0.1:1883";
-    public final String serviceID      = "EmergencyService";
-
-    // Prefix used for the mediated topics
-    public final String emergencyTopic = "EmergencyService/";
-
-    // Distinct topic for Emergency status
-    public final String statusTopic    = "EmergencyService/S/emergency";
-
     // The Intent topic where we receive configuration from the Orchestrator
     public final String configIntentTopic = "EmergencyService/U/I";
-
-    boolean isEmergencyActive  = false;
 
     public record Command(String topic, boolean isSubscribe) {}
 
@@ -145,10 +133,9 @@ public class EmergencyService implements MqttCallback {
      *
      * @param topic   The topic name on which the message was published.
      * @param message The actual message payload.
-     * @throws Exception If processing fails.
      */
     @Override
-    public void messageArrived(String topic, MqttMessage message) throws Exception {
+    public void messageArrived(String topic, MqttMessage message) {
         String payload = new String(message.getPayload(), StandardCharsets.UTF_8);
 
         // CASE 1: Configuration Message (Dynamic Topic)
@@ -217,7 +204,6 @@ public class EmergencyService implements MqttCallback {
     public void processRemoteControlMessage(String receivedTopic, String payload) {
             if (EmergencyGUI.isEmergencyActive){
                 System.out.println("EmergencyService : message blocked");
-                return;
             } else {
                 String mediationTopic = "EmergencyService/" + receivedTopic;
                 try {
@@ -239,9 +225,8 @@ public class EmergencyService implements MqttCallback {
      * @param content  The string content of the message.
      * @param qos      The Quality of Service level.
      * @param retained Whether the message should be retained by the broker.
-     * @throws Exception If the publication fails.
      */
-    public void publish(String topic, String content, int qos, boolean retained) throws Exception {
+    public void publish(String topic, String content, int qos, boolean retained) {
         // Use 'this.client' instance variable
         this.client.publish(topic, content, qos, retained);
     }

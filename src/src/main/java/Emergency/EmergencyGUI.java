@@ -4,8 +4,6 @@ import RemoteControl.MqttCustomClient;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.geom.Ellipse2D;
 
 /**
@@ -25,7 +23,7 @@ public class EmergencyGUI {
     private final String GUI_ID = "PanicButton";
 
     /** Label to display the current connection status to the user. */
-    private JLabel statusLabel;
+    private final JLabel statusLabel;
     static boolean isEmergencyActive  = false;
 
     /**
