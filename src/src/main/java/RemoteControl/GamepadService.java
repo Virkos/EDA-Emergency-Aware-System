@@ -141,10 +141,10 @@ public class GamepadService {
 
     private void handleSpeed(float input) {
         if (Math.abs(input) < 0.1) input = 0;
-        int targetSpeed = (int) (-input * 500);
+        int targetSpeed = (int) (-input * 900);
         if (Math.abs(targetSpeed - lastSpeed) > 10) {
             lastSpeed = targetSpeed;
-            RemoteControl.setSpeed(targetSpeed, 300, simpleID, client);
+            RemoteControl.setSpeed(targetSpeed, 900, simpleID, client);
         }
     }
 
