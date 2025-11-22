@@ -52,12 +52,15 @@ public class Orchestrator {
     }
 
     // --- 4. CONFIGURE VEHICLES ---
-    public void subscribeVehicleToEmergencyStopTopic() {
+    public void subscribeVehicleToEmergencyStopTopic(String vehicleID) {
         // We tell ALL vehicles to listen to the output of the EmergencyService.
         // The EmergencyService relays messages to: EmergencyService/RemoteControl/...
         // The Panic Button publishes to: EmergencyService/PanicButton/...
 
         String vehicleTarget = "Anki/Vehicles/U/I/"; // Broadcast to all vehicles
+        if(vehicleID != null || !vehicleID.isEmpty()) {
+            vehicleTarget = "Anki/Vehicles/U/"+ vehicleID+ "I/";
+        }
 
         // 1. Speed Subscription (Normal + Panic)
         // Normal traffic mediated by service
@@ -96,12 +99,12 @@ public class Orchestrator {
     }
 
     // --- UNUSED / FUTURE METHODS ---
-    public void selectVehicle() {}
-    public void selectBroadcastMode() {}
+    public Set<String> getInitializedVehicles() {
 
-    public Set<String> getInitializedVehicles() { return initializedVehicles; }
-    public void removeInitializedVehicle(String vehicleID) { initializedVehicles.remove(vehicleID); }
-    public void addInitializedVehicle(String vehicleID) { initializedVehicles.add(vehicleID); }
+        return initializedVehicles;
+
+    }
+
 
 
     // --- MAIN ENTRY POINT ---
@@ -121,14 +124,17 @@ public class Orchestrator {
 
         while (scanner.hasNextLine()) {
             String line = scanner.nextLine().trim();
+            String vehicleID;
             if (line.isEmpty()) continue;
 
             switch (line.toLowerCase()) {
                 case "discover", "1" -> orchestrator.discover();
                 case "connect", "2" -> orchestrator.connectVehicles();
                 case "deploy", "3" -> {
+                    System.out.println("Please enter vehicle ID (leave blank for broadcast)");
+                    vehicleID = scanner.nextLine();
                     orchestrator.subscribeEmergencyToRemoteTopic();
-                    orchestrator.subscribeVehicleToEmergencyStopTopic();
+                    orchestrator.subscribeVehicleToEmergencyStopTopic(vehicleID);
                 }
                 case "exit", "4" -> {
                     System.out.println("Exiting...");
