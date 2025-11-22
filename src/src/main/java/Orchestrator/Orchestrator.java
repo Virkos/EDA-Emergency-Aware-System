@@ -16,7 +16,10 @@ public class Orchestrator implements MqttCallback {
 
     public final String CLIENT_ID = "Orchestrator";
     private final Set<String> initializedVehicles = new HashSet<>();
+    // Track the currently selected target for this session. Null = Broadcast.
+    private String currentTarget = null;
     private MqttCustomClient client;
+
 
     public Orchestrator() {
         try {
@@ -82,11 +85,38 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 2. CONNECTION ---
-    public void connectVehicles() {
-        // Connect all vehicles
-        String topic = "Anki/Vehicles/U/I/";
+    public void connectVehicles(String vehicleID) {
+        this.currentTarget = (vehicleID != null && !vehicleID.isBlank()) ? vehicleID : null;
+
+        String topic;
+        if (this.currentTarget != null) {
+            topic = "Anki/Vehicles/U/" + this.currentTarget + "/I/";
+            System.out.println("Connecting to SPECIFIC vehicle: " + this.currentTarget);
+        } else {
+            topic = "Anki/Vehicles/U/I/";
+            System.out.println("Connecting to ALL vehicles (Broadcast)");
+        }
+
         String payload = "{\"type\": \"connect\", \"payload\": { \"value\": true }}";
         send(topic, payload);
+    }
+
+    public void disconnectTarget() {
+        if (this.currentTarget != null) {
+            System.out.println("Disconnecting specific vehicle: " + this.currentTarget);
+            String topic = "Anki/Vehicles/U/" + this.currentTarget + "/I/";
+            String payload = "{\"type\": \"connect\", \"payload\": { \"value\": false }}";
+            send(topic, payload);
+        } else {
+             // In broadcast mode, we might have connected multiple. 
+             // If we want to be safe and clean, we can send a broadcast disconnect 
+             // OR disconnect only known initialized vehicles if we want to be precise.
+             // Given the request "disconnect vehicles we connected", a broadcast disconnect is safest for the "broadcast connect" case.
+             System.out.println("Disconnecting ALL vehicles (Broadcast)...");
+             String topic = "Anki/Vehicles/U/I/";
+             String payload = "{\"type\": \"connect\", \"payload\": { \"value\": false }}";
+             send(topic, payload);
+        }
     }
 
     // --- 3. CONFIGURE EMERGENCY SERVICE ---
@@ -105,14 +135,14 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 4. CONFIGURE VEHICLES ---
-    public void subscribeVehicleToEmergencyStopTopic(String vehicleID) {
-        // We tell ALL vehicles to listen to the output of the EmergencyService.
-        // The EmergencyService relays messages to: EmergencyService/RemoteControl/...
-        // The Panic Button publishes to: EmergencyService/PanicButton/...
+    public void subscribeVehicleToEmergencyStopTopic() {
+        // We tell the target (specific or all) to listen to the output of the EmergencyService.
 
-        String vehicleTarget = "Anki/Vehicles/U/I/"; // Broadcast to all vehicles
-        if(vehicleID != null || !vehicleID.isEmpty()) {
-            vehicleTarget = "Anki/Vehicles/U/"+ vehicleID + "/" + "I/";
+        String vehicleTarget;
+        if (this.currentTarget != null) {
+             vehicleTarget = "Anki/Vehicles/U/" + this.currentTarget + "/I/";
+        } else {
+             vehicleTarget = "Anki/Vehicles/U/I/";
         }
 
         // 1. Speed Subscription (Normal + Panic)
@@ -166,7 +196,9 @@ public class Orchestrator implements MqttCallback {
     // --- MAIN ENTRY POINT ---
     public static void main(String[] args) {
         Orchestrator orchestrator = new Orchestrator();
-        orchestrator.getInitializedVehicles().forEach(System.out::println);
+        // Wait a moment for potential discovery on startup
+        try { Thread.sleep(1000); } catch (InterruptedException e) {}
+
         Scanner scanner = new Scanner(System.in);
 
         System.out.println("==========================================");
@@ -174,8 +206,8 @@ public class Orchestrator implements MqttCallback {
         System.out.println("==========================================");
         System.out.println("Available commands:");
         System.out.println("  1. discover   -> Find Anki hosts");
-        System.out.println("  2. connect    -> Connect all vehicles");
-        System.out.println("  3. deploy     -> Wire Emergency Service & Vehicles (The 'Magic' Step)");
+        System.out.println("  2. connect    -> Connect vehicle(s) (Selection step)");
+        System.out.println("  3. deploy     -> Wire Emergency Service & Vehicle(s)");
         System.out.println("  4. exit       -> Quit");
         System.out.print("\nCommand > ");
 
@@ -187,17 +219,24 @@ public class Orchestrator implements MqttCallback {
             switch (line.toLowerCase()) {
                 case "discover", "1" -> {
                     orchestrator.discover();
-                    orchestrator.getInitializedVehicles().forEach(System.out::println);
+                    try { Thread.sleep(500); } catch (InterruptedException e) {}
+                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
                 }
-                case "connect", "2" -> orchestrator.connectVehicles();
+                case "connect", "2" -> {
+                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.print("Enter Vehicle ID (leave blank for Broadcast): ");
+                    vehicleID = scanner.nextLine().trim();
+                    orchestrator.connectVehicles(vehicleID);
+                }
                 case "deploy", "3" -> {
-                    System.out.println("Please enter vehicle ID (leave blank for broadcast)");
-                    vehicleID = scanner.nextLine();
                     orchestrator.subscribeEmergencyToRemoteTopic();
-                    orchestrator.subscribeVehicleToEmergencyStopTopic(vehicleID);
+                    orchestrator.subscribeVehicleToEmergencyStopTopic();
                 }
                 case "exit", "4" -> {
                     System.out.println("Exiting...");
+                    orchestrator.disconnectTarget();
+                    try { Thread.sleep(500); } catch (InterruptedException ignored) {}
+
                     if (orchestrator.client != null) orchestrator.client.shutdown();
                     System.exit(0);
                 }
