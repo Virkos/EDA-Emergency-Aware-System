@@ -71,3 +71,15 @@ Le service d'urgence doit écouter les commandes venant de la télécommande (Re
     topic: RemoteControl/GroupD/E/vehicles/#
     subscribe: true
     ```
+  ```java
+client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
+private final Set<String> initializedVehicles = new HashSet<>();
+if (topic.startsWith("Anki/Hosts/") && topic.contains("/E/vehicle/discovered/")) {
+String[] parts = topic.split("/");
+String vehicleId = parts[parts.length - 1];
+if (initializedVehicles.contains(vehicleId))
+initializedVehicles.add(vehicleId);
+
+
+
+  ```
