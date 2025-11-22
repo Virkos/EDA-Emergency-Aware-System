@@ -12,7 +12,13 @@ import javafx.scene.layout.BackgroundPosition;
 import javafx.scene.layout.BackgroundRepeat;
 import javafx.scene.layout.BackgroundSize;
 
+
 import java.util.Random;
+
+import javax.sound.sampled.*;
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
 
 public class RemoteControlGUI {
 
@@ -29,6 +35,7 @@ public class RemoteControlGUI {
 
     private MqttCustomClient client;
     private String simpleID;
+    private Clip clip;
 
     // --- 2. INITIALIZATION ---
 
@@ -75,19 +82,24 @@ public class RemoteControlGUI {
     }
 
     @FXML
-    private void handleSportMode() {
+    private void handleSportMode() throws UnsupportedAudioFileException, IOException, LineUnavailableException {
         if (sportModeToggle.isSelected()) {
             System.out.println("Sport Mode: ON");
+            
+
+
             Random rand = new Random();
             if (rand.nextFloat()>0.8) {
                 // 1. Define path (Root of resources)
                 String imagePath = "/sport-mode.png";
+
 
                 // 2. Safe loading
                 var resource = getClass().getResource(imagePath);
 
                 if (resource != null) {
                     Image image = new Image(resource.toExternalForm());
+
 
                     // Size: Cover (100% width, 100% height)
                     BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
@@ -104,15 +116,34 @@ public class RemoteControlGUI {
                 } else {
                     System.err.println("Could not find image at: " + imagePath);
                 }
+                // Load and play sound if not already playing
+                if (clip == null || !clip.isOpen()) {
+                    URL soundUrl = getClass().getResource("/sport-mode.wav");
+                    if (soundUrl != null) {
+                        AudioInputStream audioInputStream = AudioSystem.getAudioInputStream(soundUrl);
+                        clip = AudioSystem.getClip();
+                        clip.open(audioInputStream);
+                        clip.loop(Clip.LOOP_CONTINUOUSLY);
+                        clip.start();
+                    } else {
+                        System.err.println("Could not find audio file: /sport-mode.wav");
+                    }
+                }
             }
             else {
                 backgroundPane.setStyle("-fx-background-color: #f03e3e;");
             }
 
         } else {
+            if (clip != null && clip.isRunning()) {
+                clip.stop();
+                clip.close();
+            }
             System.out.println("Sport Mode: OFF");
             backgroundPane.setStyle("");
             backgroundPane.setBackground(null);
+
+
         }
     }
 
