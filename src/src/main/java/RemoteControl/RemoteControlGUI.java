@@ -12,6 +12,8 @@ import javafx.scene.layout.BackgroundPosition;
 import javafx.scene.layout.BackgroundRepeat;
 import javafx.scene.layout.BackgroundSize;
 
+import java.util.Random;
+
 public class RemoteControlGUI {
 
     // --- 1. DECLARATIONS ---
@@ -76,34 +78,40 @@ public class RemoteControlGUI {
     private void handleSportMode() {
         if (sportModeToggle.isSelected()) {
             System.out.println("Sport Mode: ON");
+            Random rand = new Random();
+            if (rand.nextFloat()>0.8) {
+                // 1. Define path (Root of resources)
+                String imagePath = "/sport-mode.png";
 
-            // 1. Define path (Root of resources)
-            String imagePath = "/sport-mode.png";
+                // 2. Safe loading
+                var resource = getClass().getResource(imagePath);
 
-            // 2. Safe loading
-            var resource = getClass().getResource(imagePath);
+                if (resource != null) {
+                    Image image = new Image(resource.toExternalForm());
 
-            if (resource != null) {
-                Image image = new Image(resource.toExternalForm());
+                    // Size: Cover (100% width, 100% height)
+                    BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
 
-                // Size: Cover (100% width, 100% height)
-                BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
+                    BackgroundImage bgImage = new BackgroundImage(
+                            image,
+                            BackgroundRepeat.NO_REPEAT,
+                            BackgroundRepeat.NO_REPEAT,
+                            BackgroundPosition.CENTER,
+                            size
+                    );
 
-                BackgroundImage bgImage = new BackgroundImage(
-                        image,
-                        BackgroundRepeat.NO_REPEAT,
-                        BackgroundRepeat.NO_REPEAT,
-                        BackgroundPosition.CENTER,
-                        size
-                );
-
-                backgroundPane.setBackground(new Background(bgImage));
-            } else {
-                System.err.println("Could not find image at: " + imagePath);
+                    backgroundPane.setBackground(new Background(bgImage));
+                } else {
+                    System.err.println("Could not find image at: " + imagePath);
+                }
+            }
+            else {
+                backgroundPane.setStyle("-fx-background-color: #f03e3e;");
             }
 
         } else {
             System.out.println("Sport Mode: OFF");
+            backgroundPane.setStyle("");
             backgroundPane.setBackground(null);
         }
     }
