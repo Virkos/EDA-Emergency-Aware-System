@@ -1,12 +1,18 @@
 package Orchestrator;
 
 import RemoteControl.MqttCustomClient;
+import org.eclipse.paho.mqttv5.client.IMqttToken;
+import org.eclipse.paho.mqttv5.client.MqttCallback;
+import org.eclipse.paho.mqttv5.client.MqttDisconnectResponse;
+import org.eclipse.paho.mqttv5.common.MqttException;
+import org.eclipse.paho.mqttv5.common.MqttMessage;
+import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
 import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
 
-public class Orchestrator {
+public class Orchestrator implements MqttCallback {
 
     public final String CLIENT_ID = "Orchestrator";
     private final Set<String> initializedVehicles = new HashSet<>();
@@ -16,9 +22,56 @@ public class Orchestrator {
         try {
             // Initialize the MQTT client using the project's wrapper
             this.client = new MqttCustomClient(CLIENT_ID);
+            this.client.client.setCallback(this);
+            this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    @Override
+    public void disconnected(MqttDisconnectResponse disconnectResponse) {
+        System.out.println("Mqtt Disconnected: " + disconnectResponse.getReasonString());
+    }
+
+    @Override
+    public void mqttErrorOccurred(MqttException exception) {
+        System.out.println("Mqtt Error: " + exception.getMessage());
+    }
+
+    @Override
+    public void messageArrived(String topic, MqttMessage message) throws Exception {
+        // Parse vehicle ID from topic: Anki/Hosts/<MAC>/<MODEL>/E/vehicle/discovered/<VEHICLE_ID>
+        if (topic.contains("/E/vehicle/discovered/")) {
+            String[] parts = topic.split("/");
+            if (parts.length > 0) {
+                String vehicleId = parts[parts.length - 1];
+                if (!initializedVehicles.contains(vehicleId)) {
+                    initializedVehicles.add(vehicleId);
+                    System.out.println(" [!] Discovered Vehicle: " + vehicleId);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void deliveryComplete(IMqttToken token) {
+        // Not needed for this logic
+    }
+
+    @Override
+    public void connectComplete(boolean reconnect, String serverURI) {
+        System.out.println("Connected to: " + serverURI);
+        try {
+             // Re-subscribe on reconnect
+             this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
+        } catch (MqttException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public void authPacketArrived(int reasonCode, MqttProperties properties) {
     }
 
     // --- 1. DISCOVERY ---
@@ -59,7 +112,7 @@ public class Orchestrator {
 
         String vehicleTarget = "Anki/Vehicles/U/I/"; // Broadcast to all vehicles
         if(vehicleID != null || !vehicleID.isEmpty()) {
-            vehicleTarget = "Anki/Vehicles/U/"+ vehicleID+ "I/";
+            vehicleTarget = "Anki/Vehicles/U/"+ vehicleID + "/" + "I/";
         }
 
         // 1. Speed Subscription (Normal + Panic)
@@ -99,17 +152,21 @@ public class Orchestrator {
     }
 
     // --- UNUSED / FUTURE METHODS ---
-    public Set<String> getInitializedVehicles() {
-
-        return initializedVehicles;
-
+    public void connectToVehicle(String vehicleID) {
+        String topic = "Anki/Vehicles/U/" + vehicleID + "/I/";
+        String payload = "{\"type\": \"connect\", \"payload\": { \"value\": true }}";
+        send(topic, payload);
     }
 
+    public void selectBroadcastMode() {}
 
+    public Set<String> getInitializedVehicles() {
+        return initializedVehicles; }
 
     // --- MAIN ENTRY POINT ---
     public static void main(String[] args) {
         Orchestrator orchestrator = new Orchestrator();
+        orchestrator.getInitializedVehicles().forEach(System.out::println);
         Scanner scanner = new Scanner(System.in);
 
         System.out.println("==========================================");
@@ -128,7 +185,10 @@ public class Orchestrator {
             if (line.isEmpty()) continue;
 
             switch (line.toLowerCase()) {
-                case "discover", "1" -> orchestrator.discover();
+                case "discover", "1" -> {
+                    orchestrator.discover();
+                    orchestrator.getInitializedVehicles().forEach(System.out::println);
+                }
                 case "connect", "2" -> orchestrator.connectVehicles();
                 case "deploy", "3" -> {
                     System.out.println("Please enter vehicle ID (leave blank for broadcast)");
