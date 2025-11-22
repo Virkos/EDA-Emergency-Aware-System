@@ -28,6 +28,8 @@ public class RemoteControlMain extends Application {
             // 1. Connect to MQTT
             guiClient = new MqttCustomClient("RemoteControl-GUI");
 
+            new GamepadService(guiClient).start();
+
             // 2. Load FXML
             FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
             Scene scene = new Scene(fxmlLoader.load());

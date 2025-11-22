@@ -5,6 +5,13 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.Pane;
 
+import javafx.scene.image.Image;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundImage;
+import javafx.scene.layout.BackgroundPosition;
+import javafx.scene.layout.BackgroundRepeat;
+import javafx.scene.layout.BackgroundSize;
+
 public class RemoteControlGUI {
 
     // --- 1. DECLARATIONS ---
@@ -69,12 +76,35 @@ public class RemoteControlGUI {
     private void handleSportMode() {
         if (sportModeToggle.isSelected()) {
             System.out.println("Sport Mode: ON");
-            // Change background to light RED
-            backgroundPane.setStyle("-fx-background-color: #f03e3e;");
+
+            // 1. Define path (Root of resources)
+            String imagePath = "/sport-mode.png";
+
+            // 2. Safe loading
+            var resource = getClass().getResource(imagePath);
+
+            if (resource != null) {
+                Image image = new Image(resource.toExternalForm());
+
+                // Size: Cover (100% width, 100% height)
+                BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
+
+                BackgroundImage bgImage = new BackgroundImage(
+                        image,
+                        BackgroundRepeat.NO_REPEAT,
+                        BackgroundRepeat.NO_REPEAT,
+                        BackgroundPosition.CENTER,
+                        size
+                );
+
+                backgroundPane.setBackground(new Background(bgImage));
+            } else {
+                System.err.println("Could not find image at: " + imagePath);
+            }
+
         } else {
             System.out.println("Sport Mode: OFF");
-            // Reset to default background (remove specific style)
-            backgroundPane.setStyle("");
+            backgroundPane.setBackground(null);
         }
     }
 
