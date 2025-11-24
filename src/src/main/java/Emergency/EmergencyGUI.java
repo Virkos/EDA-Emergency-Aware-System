@@ -1,6 +1,6 @@
 package Emergency;
 
-import RemoteControl.MqttCustomClient;
+import utils.MqttCustomClient;
 
 import javax.swing.*;
 import java.awt.*;

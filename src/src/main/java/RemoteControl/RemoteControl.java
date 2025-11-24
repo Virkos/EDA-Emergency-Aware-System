@@ -1,5 +1,7 @@
 package RemoteControl;
 
+import utils.MqttCustomClient;
+
 /**
  * Utility class for constructing and publishing MQTT commands to control vehicles.
  * <p>

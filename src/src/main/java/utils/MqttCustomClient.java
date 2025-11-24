@@ -1,8 +1,9 @@
-package RemoteControl;
+package utils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Semaphore;
 
+import RemoteControl.RemoteControl;
 import org.eclipse.paho.mqttv5.client.*;
 import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
 import org.eclipse.paho.mqttv5.common.MqttException;
@@ -33,7 +34,7 @@ public class MqttCustomClient {
     /**
      * Toggles console output for incoming messages.
      */
-    boolean showDebug;
+    public boolean showDebug;
 
     /**
      * Semaphore to limit the number of concurrent publish attempts.
