@@ -129,7 +129,7 @@ public class RemoteControlGUI {
             Random rand = new Random();
             if (rand.nextFloat()>0.8) {
                 // 1. Define path (Root of resources)
-                String imagePath = "/sport-mode.png";
+                String imagePath = "/sport-mode-2.png";
 
 
                 // 2. Safe loading
