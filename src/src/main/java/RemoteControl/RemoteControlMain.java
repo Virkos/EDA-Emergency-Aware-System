@@ -62,11 +62,11 @@ public class RemoteControlMain extends Application {
             // 5. Keyboard Shortcuts (Optional but recommended)
             scene.setOnKeyPressed(event -> {
                 switch (event.getCode()) {
-                    case A -> controller.handleLaneLeft();
-                    case D -> controller.handleLaneRight();
+                    case A, LEFT -> controller.handleLaneLeft();
+                    case D, RIGHT -> controller.handleLaneRight();
                     case W, UP -> controller.increaseSpeed();
                     case S, DOWN -> controller.decreaseSpeed();
-                    case ENTER, SPACE -> controller.handleUpdateSpeed();
+                    case ENTER, SPACE, E -> controller.handleUpdateSpeed();
                 }
             });
 
