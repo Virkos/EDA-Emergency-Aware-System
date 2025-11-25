@@ -20,16 +20,33 @@ import javax.sound.sampled.*;
 import java.io.IOException;
 import java.net.URL;
 
+/**
+ * Controller class for the Remote Control JavaFX GUI.
+ * <p>
+ * This class handles user interactions from the main-view.fxml, translates them
+ * into vehicle commands, and publishes these commands via MQTT using the {@link RemoteControl} utility.
+ * It also manages the state and visual effects (like the 'Sport Mode' background/sound).
+ * </p>
+ */
 public class RemoteControlGUI {
 
     // --- 1. DECLARATIONS ---
 
+    /**
+     * Reference to the main window background pane from FXML, used to change background style/image.
+     */
     @FXML
     private Pane backgroundPane; // Reference to the main window background
 
+    /**
+     * The slider control for setting the target speed.
+     */
     @FXML
     private Slider speedSlider;
 
+    /**
+     * The toggle button for activating or deactivating 'Sport Mode'.
+     */
     @FXML
     private ToggleButton sportModeToggle;
 
@@ -38,7 +55,12 @@ public class RemoteControlGUI {
     private Clip clip;
 
     // --- 2. INITIALIZATION ---
-
+    /**
+     * Sets the MQTT client and extracts the simple ID for use in control commands.
+     * This method must be called after the FXML is loaded.
+     *
+     * @param client The connected MQTT client instance.
+     */
     public void setMqttClient(MqttCustomClient client) {
         this.client = client;
         this.simpleID = client.getSimpleID();
@@ -46,6 +68,11 @@ public class RemoteControlGUI {
 
     // --- 3. ACTIONS ---
 
+    /**
+     * Handles the action when the speed update button is pressed or triggered.
+     * Reads the current value from the {@code speedSlider}, adjusts the acceleration
+     * based on the 'Sport Mode' toggle state, and sends the speed command via MQTT.
+     */
     @FXML
     void handleUpdateSpeed() {
         if (client == null) {
@@ -81,11 +108,22 @@ public class RemoteControlGUI {
         }
     }
 
+    /**
+     * Handles the action when the 'Sport Mode' toggle button is activated or deactivated.
+     * <p>
+     * When activated, it randomly applies a custom background image/sound effect (from resources)
+     * or a solid red background. When deactivated, it stops the sound and resets the background.
+     * </p>
+     *
+     * @throws UnsupportedAudioFileException If the audio file format is not supported.
+     * @throws IOException If an I/O error occurs while reading the audio or image file.
+     * @throws LineUnavailableException If a line cannot be opened because it is unavailable.
+     */
     @FXML
     private void handleSportMode() throws UnsupportedAudioFileException, IOException, LineUnavailableException {
         if (sportModeToggle.isSelected()) {
             System.out.println("Sport Mode: ON");
-            
+
 
 
             Random rand = new Random();
@@ -147,6 +185,10 @@ public class RemoteControlGUI {
         }
     }
 
+    /**
+     * Handles the action to initiate a lane change to the left.
+     * Sends a lane change command with a negative offset (-15) via MQTT.
+     */
     @FXML
     void handleLaneLeft() {
         if (client == null) return;
@@ -154,6 +196,10 @@ public class RemoteControlGUI {
         RemoteControl.laneChange(300, 300, -15, 0, simpleID, client);
     }
 
+    /**
+     * Handles the action to initiate a lane change to the right.
+     * Sends a lane change command with a positive offset (+15) via MQTT.
+     */
     @FXML
     void handleLaneRight() {
         if (client == null) return;
@@ -169,7 +215,11 @@ public class RemoteControlGUI {
     @FXML private void handleLightsPulse() { applyLightPreset("pulse"); }
 
     /**
-     * Replicates the preset logic from RemoteControlMain
+     * Applies a predefined light configuration (preset) to the vehicle.
+     * <p>
+     * Replicates the preset logic from RemoteControlMain.
+     * </p>
+     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
      */
     private void applyLightPreset(String preset) {
         if (client == null) return;

@@ -12,9 +12,16 @@ import java.util.Scanner;
 /**
  * Dual-mode Entry point for the Remote Control application.
  * <p>
+ * This class serves as the main application launch point, supporting both a
+ * JavaFX GUI mode and a Command Line Interface (CLI) mode. It handles MQTT client
+ * initialization and application shutdown.
+ * </p>
+ * <p>
  * Usage:
- * 1. GUI Mode (Default): Run without arguments.
- * 2. CLI Mode: Run with argument "no-gui".
+ * <ul>
+ * <li>GUI Mode (Default): Run without arguments.</li>
+ * <li>CLI Mode: Run with argument "no-gui".</li>
+ * </ul>
  * </p>
  */
 public class RemoteControlMain extends Application {
@@ -23,6 +30,15 @@ public class RemoteControlMain extends Application {
 
     private MqttCustomClient guiClient;
 
+    /**
+     * The main entry point for the JavaFX GUI application.
+     * <p>
+     * Initializes the MQTT client, starts the {@link GamepadService}, loads the FXML view,
+     * injects the client into the controller, sets up the stage, and configures keyboard shortcuts.
+     * </p>
+     *
+     * @param stage The primary stage for this application.
+     */
     @Override
     public void start(Stage stage) {
         try {
@@ -73,6 +89,15 @@ public class RemoteControlMain extends Application {
 
     // --- MAIN ENTRY POINT (THE SWITCH) ---
 
+    /**
+     * The static main method that serves as the overall application entry point.
+     * <p>
+     * Checks command line arguments to determine whether to launch the JavaFX GUI mode
+     * or the Command Line Interface (CLI) mode.
+     * </p>
+     *
+     * @param args Command line arguments.
+     */
     public static void main(String[] args) {
         // Check for "no-gui" argument
         if (args.length > 0 && args[0].equalsIgnoreCase("no-gui")) {
@@ -84,8 +109,15 @@ public class RemoteControlMain extends Application {
         }
     }
 
-    // --- CLI MODE LOGIC (Original Code) ---
+    // --- CLI MODE LOGIC ---
 
+    /**
+     * Executes the Remote Control in a Command Line Interface (CLI) mode.
+     * <p>
+     * Initializes an MQTT client and enters a loop to process text commands (e.g., speed, stop, lane, lights)
+     * from the standard input, translating them into MQTT control messages.
+     * </p>
+     */
     private static void runConsoleMode() {
         MqttCustomClient client = null;
         try {
@@ -182,7 +214,11 @@ public class RemoteControlMain extends Application {
     }
 
     /**
-     * Helper method for CLI light presets
+     * Helper method for CLI mode to apply predefined light configurations.
+     *
+     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
+     * @param simpleID The unique client identifier.
+     * @param customClient The MQTT client instance.
      */
     private static void applyLightPreset(String preset, String simpleID, MqttCustomClient customClient) {
         switch (preset) {

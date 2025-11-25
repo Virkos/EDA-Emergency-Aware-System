@@ -12,6 +12,15 @@ import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
 
+/**
+ * The Orchestrator service responsible for managing the connection, discovery,
+ * and configuration of vehicles and the EmergencyService via MQTT.
+ * <p>
+ * It implements the {@link MqttCallback} to process incoming messages, particularly
+ * vehicle discovery events. It provides methods to execute key setup steps like
+ * discovering vehicles, connecting them, and wiring the EmergencyService as a mediator.
+ * </p>
+ */
 public class Orchestrator implements MqttCallback {
 
     public final String CLIENT_ID = "Orchestrator";
@@ -21,6 +30,11 @@ public class Orchestrator implements MqttCallback {
     private MqttCustomClient client;
 
 
+    /**
+     * Constructs a new Orchestrator instance.
+     * Initializes the MQTT client wrapper and subscribes to the topic for
+     * Anki vehicle discovery events.
+     */
     public Orchestrator() {
         try {
             // Initialize the MQTT client using the project's wrapper
@@ -42,6 +56,17 @@ public class Orchestrator implements MqttCallback {
         System.out.println("Mqtt Error: " + exception.getMessage());
     }
 
+    /**
+     * Callback method triggered when a message arrives from the MQTT broker.
+     * <p>
+     * This method specifically listens for the vehicle discovery event topic
+     * and adds the discovered vehicle's ID to the {@code initializedVehicles} set.
+     * </p>
+     *
+     * @param topic   The topic name on which the message was published.
+     * @param message The actual message payload.
+     * @throws Exception If an error occurs during message processing.
+     */
     @Override
     public void messageArrived(String topic, MqttMessage message) throws Exception {
         // Parse vehicle ID from topic: Anki/Hosts/<MAC>/<MODEL>/E/vehicle/discovered/<VEHICLE_ID>
@@ -62,6 +87,15 @@ public class Orchestrator implements MqttCallback {
         // Not needed for this logic
     }
 
+    /**
+     * Callback method triggered when the connection to the broker is fully established or re-established.
+     * <p>
+     * Re-subscribes to the vehicle discovery topic to ensure continuous monitoring.
+     * </p>
+     *
+     * @param reconnect True if the connection was the result of an automatic reconnect.
+     * @param serverURI The URI of the server connected to.
+     */
     @Override
     public void connectComplete(boolean reconnect, String serverURI) {
         System.out.println("Connected to: " + serverURI);
@@ -78,6 +112,9 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 1. DISCOVERY ---
+    /**
+     * Publishes a message to the `Anki/Hosts/U/I` topic to trigger Anki host discovery.
+     */
     public void discover() {
         String topic = "Anki/Hosts/U/I";
         String payload = "{\"type\": \"discover\", \"payload\": { \"value\": true }}";
@@ -85,6 +122,12 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 2. CONNECTION ---
+    /**
+     * Sends an MQTT command to connect to a specific vehicle or all vehicles (broadcast).
+     * Updates the {@code currentTarget} field to track the selected mode.
+     *
+     * @param vehicleID The ID of the vehicle to connect to. If {@code null} or blank, it connects to all (broadcast).
+     */
     public void connectVehicles(String vehicleID) {
         this.currentTarget = (vehicleID != null && !vehicleID.isBlank()) ? vehicleID : null;
 
@@ -101,6 +144,11 @@ public class Orchestrator implements MqttCallback {
         send(topic, payload);
     }
 
+    /**
+     * Sends an MQTT command to disconnect the currently targeted vehicle(s).
+     * If a specific target is set, it sends a disconnect command to that vehicle;
+     * otherwise, it sends a broadcast disconnect to all vehicles.
+     */
     public void disconnectTarget() {
         if (this.currentTarget != null) {
             System.out.println("Disconnecting specific vehicle: " + this.currentTarget);
@@ -120,12 +168,12 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 3. CONFIGURE EMERGENCY SERVICE ---
-    // Sub to RemoteControl/# so that it mediates all traffic
+    /**
+     * Configures the EmergencyService mediator to subscribe to all remote control traffic
+     * originating from the designated group ("RemoteControl/GroupD/E/vehicles/#").
+     * The configuration is sent in a specific key-value text format, not JSON.
+     */
     public void subscribeEmergencyToRemoteTopic() {
-        // The EmergencyService listens on "EmergencyService/U/I" for configuration.
-        // We tell it to listen to ALL RemoteControl traffic targeting vehicles.
-        // Note: EmergencyService expects simple text "key: value" format, not JSON.
-
         String configTopic = "EmergencyService/U/I";
         // Wildcard subscription to 'GroupD' remote control events
         String payload = "topic: RemoteControl/GroupD/E/vehicles/# subscribe: true";
@@ -135,6 +183,14 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 4. CONFIGURE VEHICLES ---
+    /**
+     * Configures the connected vehicle(s) (specific or broadcast target) to subscribe
+     * to the output topics of the EmergencyService.
+     * <p>
+     * This redirects all control commands (speed, lane, lights) and panic signals to
+     * flow through the EmergencyService mediator.
+     * </p>
+     */
     public void subscribeVehicleToEmergencyStopTopic() {
         // We tell the target (specific or all) to listen to the output of the EmergencyService.
 
@@ -161,7 +217,13 @@ public class Orchestrator implements MqttCallback {
         System.out.println("Orchestrator: Wired Vehicles -> EmergencyService Output");
     }
 
-    // Helper to format the JSON subscription payload for Anki Gateway
+    /**
+     * Helper method to format and send a JSON subscription payload to the Anki Gateway.
+     *
+     * @param topic The target topic for the Anki Gateway (vehicle specific or broadcast).
+     * @param type The type of subscription command (e.g., "speedSubscription").
+     * @param topicToSubscribe The MQTT topic filter the vehicle should subscribe to.
+     */
     private void sendSubscription(String topic, String type, String topicToSubscribe) {
         String payload = String.format(
                 "{ \"type\": \"%s\", \"payload\": { \"topic\": \"%s\", \"subscribe\": true } }",
@@ -170,6 +232,12 @@ public class Orchestrator implements MqttCallback {
         send(topic, payload);
     }
 
+    /**
+     * Helper method to publish a message via the MQTT client.
+     *
+     * @param topic The destination topic.
+     * @param payload The content of the message.
+     */
     private void send(String topic, String payload) {
         try {
             if (client != null) {
@@ -194,6 +262,13 @@ public class Orchestrator implements MqttCallback {
         return initializedVehicles; }
 
     // --- MAIN ENTRY POINT ---
+    /**
+     * Main entry point for the Orchestrator application (CLI mode).
+     * Initializes the Orchestrator, displays a menu of commands, and processes user input
+     * to perform discovery, connection, and deployment/wiring tasks.
+     *
+     * @param args Command line arguments (not used).
+     */
     public static void main(String[] args) {
         Orchestrator orchestrator = new Orchestrator();
         // Wait a moment for potential discovery on startup

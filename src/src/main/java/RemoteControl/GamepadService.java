@@ -10,10 +10,25 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
+/**
+ * Service to poll a connected gamepad/joystick for input and translate
+ * component data into MQTT vehicle control commands.
+ * <p>
+ * It uses the JInput library to interface with input devices.
+ * </p>
+ */
 public class GamepadService {
 
     // --- 1. NATIVE LIBRARY EXTRACTOR (Fixes UnsatisfiedLinkError) ---
     static {
+        /**
+         * Static initializer block responsible for extracting the correct JInput native library
+         * based on the operating system.
+         * <p>
+         * This solves the {@code UnsatisfiedLinkError} by ensuring the native library is available
+         * in a temporary directory and setting the correct system property for JInput to find it.
+         * </p>
+         */
         try {
             // REMOVED the "jinput.useDefaultPlugin = false" line as it breaks Linux detection!
 
@@ -56,15 +71,27 @@ public class GamepadService {
     private int lastSpeed = 0;
     private boolean laneChangeReady = true;
 
+    /**
+     * Constructs a {@code GamepadService} instance.
+     *
+     * @param client The MQTT client wrapper used for communication.
+     */
     public GamepadService(MqttCustomClient client) {
         this.client = client;
         this.simpleID = client.getSimpleID();
     }
 
+    /**
+     * Starts the main gamepad polling loop in a new {@link java.lang.Thread#ofVirtual() Virtual Thread}.
+     */
     public void start() {
         Thread.ofVirtual().start(this::gamepadLoop);
     }
 
+    /**
+     * The main loop that continuously polls the controller for input data.
+     * If no controller is found or the client disconnects, the loop terminates.
+     */
     private void gamepadLoop() {
         Controller controller = findController();
         if (controller == null) {
@@ -84,6 +111,12 @@ public class GamepadService {
         }
     }
 
+    /**
+     * Scans the system environment for connected input devices and attempts to find a suitable controller.
+     * It filters controllers based on type (GAMEPAD, STICK) or name keywords.
+     *
+     * @return The first suitable {@link Controller} found, or {@code null} if none is found.
+     */
     private Controller findController() {
         System.out.println("--- DEBUG: SCANNING DEVICES ---");
         try {
@@ -115,6 +148,13 @@ public class GamepadService {
         return null;
     }
 
+    /**
+     * Processes the polled input data from the controller's components.
+     * Extracts speed (Y-axis) and steering (RX/Z-axis) input values, and checks for the
+     * emergency stop button (Button.A).
+     *
+     * @param controller The currently polled {@link Controller}.
+     */
     private void processInput(Controller controller) {
         float speedInput = 0;
         float steerInput = 0;
@@ -138,6 +178,12 @@ public class GamepadService {
         handleLaneChange(steerInput);
     }
 
+    /**
+     * Translates raw vertical axis input into a vehicle speed command.
+     * Sends a speed command via MQTT only if the change in speed exceeds a threshold (10 mm/s).
+     *
+     * @param input The raw float value from the vertical axis (e.g., -1.0 to 1.0).
+     */
     private void handleSpeed(float input) {
         if (Math.abs(input) < 0.1) input = 0;
         int targetSpeed = (int) (-input * 900);
@@ -147,6 +193,13 @@ public class GamepadService {
         }
     }
 
+    /**
+     * Translates raw horizontal axis input (steering) into a lane change command.
+     * Triggers a left or right lane change command if the input exceeds a high threshold (0.8)
+     * and the {@code laneChangeReady} flag is true, which prevents continuous commands.
+     *
+     * @param input The raw float value from the horizontal axis (e.g., -1.0 to 1.0).
+     */
     private void handleLaneChange(float input) {
         if (Math.abs(input) < 0.5) {
             laneChangeReady = true;
