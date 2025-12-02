@@ -7,9 +7,6 @@ import org.eclipse.paho.mqttv5.client.MqttDisconnectResponse;
 import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
-
-import javax.swing.*;
-import java.awt.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -31,12 +28,13 @@ import java.util.regex.Pattern;
 public class EmergencyService implements MqttCallback {
     // The Intent topic where we receive configuration from the Orchestrator
     public final String configIntentTopic = "EmergencyService/U/I";
+    public final String emergencyGuiEventTopic = "EmergencyGUI/E";
 
     public record Command(String topic, boolean isSubscribe) {}
 
     // Usage of the custom wrapper
     public final MqttCustomClient client;
-    static boolean isEmergencyActive  = false;
+    private boolean isEmergencyActive  = false;
     private final String PANIC_BUTTON = "PanicButton";
     /**
      * Constructs a new EmergencyService.
@@ -59,6 +57,7 @@ public class EmergencyService implements MqttCallback {
     public void startService() {
         try {
             this.subscribe(configIntentTopic, 1);
+            this.subscribe(emergencyGuiEventTopic, 1);
 
             System.out.println("Service started.");
             System.out.println("Waiting for configuration on: " + configIntentTopic);
@@ -158,8 +157,11 @@ public class EmergencyService implements MqttCallback {
                         }
                     },
                     () -> System.err.println("Ignored invalid config payload: " + payload));
+        } else if (topic.equals(emergencyGuiEventTopic)) {
+            setEmergency(Boolean.parseBoolean(new String(message.getPayload(), StandardCharsets.UTF_8)));
+
         }
-        // CASE 2: Remote Control Events
+        // CASE 3: Remote Control Events
         else {
             processRemoteControlMessage(topic, payload);
         }
@@ -252,13 +254,13 @@ public class EmergencyService implements MqttCallback {
      * This message is intended to be intercepted by the EmergencyService mediator.
      * </p>
      */
-    public boolean triggerEmergency() {
+    public void setEmergency(boolean isEmergencyActive) {
+        this.isEmergencyActive = isEmergencyActive;
         if (client == null) {
-            JOptionPane.showMessageDialog(null, "Error: No MQTT Connection!");
-            return false;
+            System.out.println("Error: No MQTT Connection!");
+            return;
         }
-        if (!isEmergencyActive) {
-            isEmergencyActive = true;
+        if (isEmergencyActive) {
             String topic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/panic";
             String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
 
@@ -273,16 +275,18 @@ public class EmergencyService implements MqttCallback {
             } catch (Exception e) {
                 e.printStackTrace();
             }
-            return true;
         }
         else {
-            isEmergencyActive = false;
 
             String lightTopic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/lights";
             String lightPayload = "{ \"tail\": { \"effect\": \"fade\", \"start\": 15, \"end\": 0, \"frequency\": 0 } }";
 
             client.publish(lightTopic, lightPayload, 1, false);
-            return false;
         }
+    }
+
+    public static void main(String[] args) throws MqttException, InterruptedException {
+        EmergencyService emergencyService = new EmergencyService();
+        emergencyService.startService();
     }
 }

@@ -19,6 +19,10 @@ public class EmergencyGUI {
     /** Label to display the current connection status to the user. */
     private final JLabel statusLabel;
     private EmergencyService emergencyService;
+    private boolean isEmergencyStop;
+    public final String emergencyGuiEventTopic = "EmergencyGUI/E";
+    private final String clientType = "EmergencyGUI";
+    private MqttCustomClient client;
 
     /**
      * Initializes the Emergency GUI.
@@ -71,7 +75,10 @@ public class EmergencyGUI {
     }
 
     private void triggerEmergency() {
-       if (emergencyService.triggerEmergency()){
+        isEmergencyStop = !isEmergencyStop;
+        Boolean emergencyWrapper = isEmergencyStop;
+        client.publish(emergencyGuiEventTopic,emergencyWrapper.toString(),1,false);
+       if (isEmergencyStop) {
            // Visual feedback on button click (optional beep)
            statusLabel.setText("Status: Emergency activated");
            statusLabel.setForeground(Color.RED);
@@ -158,13 +165,11 @@ public class EmergencyGUI {
      * </p>
      */
     private void connectMqtt() {
-        new Thread(() -> {
             try {
+                client = new MqttCustomClient(clientType);
+
                 statusLabel.setText("Status: Connecting...");
                 System.out.println("Initializing Emergency service...");
-
-                emergencyService = new EmergencyService();
-                emergencyService.startService();
 
                 SwingUtilities.invokeLater(() -> {
                     statusLabel.setText("Status: ready");
@@ -177,8 +182,7 @@ public class EmergencyGUI {
                 });
                 e.printStackTrace();
             }
-        }).start();
-    }
+        }
 
 
     /**
