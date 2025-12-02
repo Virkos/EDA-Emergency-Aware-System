@@ -8,6 +8,8 @@ import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
+import javax.swing.*;
+import java.awt.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -34,14 +36,14 @@ public class EmergencyService implements MqttCallback {
 
     // Usage of the custom wrapper
     public final MqttCustomClient client;
-
+    static boolean isEmergencyActive  = false;
+    private final String PANIC_BUTTON = "PanicButton";
     /**
      * Constructs a new EmergencyService.
      *
-     * @param client The custom MQTT client wrapper used for communication.
      */
-    public EmergencyService(MqttCustomClient client) {
-        this.client = client;
+    public EmergencyService() throws MqttException, InterruptedException {
+        this.client = new MqttCustomClient(PANIC_BUTTON);
         // We override the callback set in MqttCustomClient to handle logic here
         this.client.client.setCallback(this);
     }
@@ -202,7 +204,7 @@ public class EmergencyService implements MqttCallback {
      * @param payload       The content of the message.
      */
     public void processRemoteControlMessage(String receivedTopic, String payload) {
-            if (EmergencyGUI.isEmergencyActive){
+            if (isEmergencyActive){
                 System.out.println("EmergencyService : message blocked");
             } else {
                 String mediationTopic = "EmergencyService/" + receivedTopic;
@@ -214,6 +216,7 @@ public class EmergencyService implements MqttCallback {
             }
 
     }
+
 
     /**
      * Helper method to publish MQTT messages.
@@ -240,5 +243,46 @@ public class EmergencyService implements MqttCallback {
      */
     public void subscribe(String topic, int qos) throws Exception {
         client.client.subscribe(topic, qos);
+    }
+    /**
+     * Triggers the emergency stop protocol.
+     * <p>
+     * Publishes a message to the topic <code>RemoteControl/{GUI_ID}/E/vehicles/panic</code>.
+     * The payload contains a command for 0 velocity and max acceleration (instant stop).
+     * This message is intended to be intercepted by the EmergencyService mediator.
+     * </p>
+     */
+    public boolean triggerEmergency() {
+        if (client == null) {
+            JOptionPane.showMessageDialog(null, "Error: No MQTT Connection!");
+            return false;
+        }
+        if (!isEmergencyActive) {
+            isEmergencyActive = true;
+            String topic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/panic";
+            String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
+
+            String lightTopic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/lights";
+            String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
+            try {
+                client.publish(topic, payload, 1, false);
+                client.publish(lightTopic, lightPayload, 1, false);
+                System.out.println(">>> Panic signal sent : " + topic);
+                System.out.println(">>> Emergency Lights sent : " + lightTopic);
+
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return true;
+        }
+        else {
+            isEmergencyActive = false;
+
+            String lightTopic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/lights";
+            String lightPayload = "{ \"tail\": { \"effect\": \"fade\", \"start\": 15, \"end\": 0, \"frequency\": 0 } }";
+
+            client.publish(lightTopic, lightPayload, 1, false);
+            return false;
+        }
     }
 }

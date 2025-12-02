@@ -16,15 +16,9 @@ import java.awt.geom.Ellipse2D;
  */
 public class EmergencyGUI {
 
-    /** The MQTT client wrapper used to publish the alert. */
-    private MqttCustomClient mqttClient;
-
-    /** Unique identifier for this interface (simulates a specific Remote Control unit). */
-    private final String GUI_ID = "PanicButton";
-
     /** Label to display the current connection status to the user. */
     private final JLabel statusLabel;
-    static boolean isEmergencyActive  = false;
+    private EmergencyService emergencyService;
 
     /**
      * Initializes the Emergency GUI.
@@ -74,6 +68,21 @@ public class EmergencyGUI {
         frame.setVisible(true);
 
         connectMqtt();
+    }
+
+    private void triggerEmergency() {
+       if (emergencyService.triggerEmergency()){
+           // Visual feedback on button click (optional beep)
+           statusLabel.setText("Status: Emergency activated");
+           statusLabel.setForeground(Color.RED);
+           Toolkit.getDefaultToolkit().beep();
+       }
+       else {
+           statusLabel.setForeground(Color.GREEN);
+           statusLabel.setText("Status: Emergency disabled");
+           Toolkit.getDefaultToolkit().beep();
+       }
+
     }
 
     /**
@@ -152,11 +161,10 @@ public class EmergencyGUI {
         new Thread(() -> {
             try {
                 statusLabel.setText("Status: Connecting...");
-                mqttClient = new MqttCustomClient("EmergencyService");
-
                 System.out.println("Initializing Emergency service...");
-                EmergencyService service = new EmergencyService(mqttClient);
-                service.startService();
+
+                emergencyService = new EmergencyService();
+                emergencyService.startService();
 
                 SwingUtilities.invokeLater(() -> {
                     statusLabel.setText("Status: ready");
@@ -172,53 +180,6 @@ public class EmergencyGUI {
         }).start();
     }
 
-    /**
-     * Triggers the emergency stop protocol.
-     * <p>
-     * Publishes a message to the topic <code>RemoteControl/{GUI_ID}/E/vehicles/panic</code>.
-     * The payload contains a command for 0 velocity and max acceleration (instant stop).
-     * This message is intended to be intercepted by the EmergencyService mediator.
-     * </p>
-     */
-    private void triggerEmergency() {
-        if (mqttClient == null) {
-            JOptionPane.showMessageDialog(null, "Error: No MQTT Connection!");
-            return;
-        }
-        if (!isEmergencyActive) {
-            isEmergencyActive = true;
-            String topic = "EmergencyService/" + GUI_ID + "/E/vehicles/panic";
-            String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
-
-            String lightTopic = "EmergencyService/" + GUI_ID + "/E/vehicles/lights";
-            String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
-            try {
-                mqttClient.publish(topic, payload, 1, false);
-                mqttClient.publish(lightTopic, lightPayload, 1, false);
-                System.out.println(">>> Panic signal sent : " + topic);
-                System.out.println(">>> Emergency Lights sent : " + lightTopic);
-
-                // Visual feedback on button click (optional beep)
-                statusLabel.setText("Status: Emergency activated");
-                statusLabel.setForeground(Color.RED);
-                Toolkit.getDefaultToolkit().beep();
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-        else {
-            isEmergencyActive = false;
-            statusLabel.setForeground(Color.GREEN);
-            statusLabel.setText("Status: Emergency disabled");
-            Toolkit.getDefaultToolkit().beep();
-
-            String lightTopic = "EmergencyService/" + GUI_ID + "/E/vehicles/lights";
-            String lightPayload = "{ \"tail\": { \"effect\": \"fade\", \"start\": 15, \"end\": 0, \"frequency\": 0 } }";
-
-            mqttClient.publish(lightTopic, lightPayload, 1, false);
-        }
-    }
 
     /**
      * Application entry point.
