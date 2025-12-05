@@ -27,21 +27,24 @@ import java.util.regex.Pattern;
  */
 public class EmergencyService implements MqttCallback {
     // The Intent topic where we receive configuration from the Orchestrator
-    public final String configIntentTopic = "EmergencyService/U/I";
-    public final String emergencyGuiEventTopic = "EmergencyGUI/E";
+    private final String configIntentTopic;
+    private final String groupId;
+    private final String emergencyGuiEventTopic;
 
     public record Command(String topic, boolean isSubscribe) {}
 
     // Usage of the custom wrapper
     public final MqttCustomClient client;
     private boolean isEmergencyActive  = false;
-    private final String PANIC_BUTTON = "PanicButton";
     /**
      * Constructs a new EmergencyService.
      *
      */
-    public EmergencyService() throws MqttException, InterruptedException {
-        this.client = new MqttCustomClient(PANIC_BUTTON);
+    public EmergencyService(String groupId) throws MqttException, InterruptedException {
+        this.groupId = groupId;
+        this.configIntentTopic = "EmergencyService/U/"+ groupId + "/I";
+        this.emergencyGuiEventTopic = "EmergencyGUI/U/"+ groupId + "/E/";
+        this.client = new MqttCustomClient("EmergencyService",groupId);
         // We override the callback set in MqttCustomClient to handle logic here
         this.client.client.setCallback(this);
     }
@@ -209,7 +212,7 @@ public class EmergencyService implements MqttCallback {
             if (isEmergencyActive){
                 System.out.println("EmergencyService : message blocked");
             } else {
-                String mediationTopic = "EmergencyService/" + receivedTopic;
+                String mediationTopic = receivedTopic.replaceFirst("RemoteControl", "EmergencyService");
                 try {
                     this.publish(mediationTopic, payload, 1, false);
                 } catch (Exception e) {
@@ -261,10 +264,10 @@ public class EmergencyService implements MqttCallback {
             return;
         }
         if (isEmergencyActive) {
-            String topic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/panic";
+            String topic = "EmergencyService/U/" + groupId + "/E/vehicles/panic";
             String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
 
-            String lightTopic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/lights";
+            String lightTopic = "EmergencyService/U/" + groupId + "/E/vehicles/lights";
             String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
             try {
                 client.publish(topic, payload, 1, false);
@@ -278,7 +281,7 @@ public class EmergencyService implements MqttCallback {
         }
         else {
 
-            String lightTopic = "EmergencyService/" + PANIC_BUTTON + "/E/vehicles/lights";
+            String lightTopic = "EmergencyService/U/" + groupId + "/E/vehicles/lights";
             String lightPayload = "{ \"tail\": { \"effect\": \"fade\", \"start\": 15, \"end\": 0, \"frequency\": 0 } }";
 
             client.publish(lightTopic, lightPayload, 1, false);
@@ -286,7 +289,7 @@ public class EmergencyService implements MqttCallback {
     }
 
     public static void main(String[] args) throws MqttException, InterruptedException {
-        EmergencyService emergencyService = new EmergencyService();
+        EmergencyService emergencyService = new EmergencyService("Group1");
         emergencyService.startService();
     }
 }
