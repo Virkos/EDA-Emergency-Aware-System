@@ -41,9 +41,10 @@ public class RemoteControlMain extends Application {
      */
     @Override
     public void start(Stage stage) {
+        String groupId = getParameters().getNamed().getOrDefault("group", "Group1");
         try {
             // 1. Connect to MQTT
-            guiClient = new MqttCustomClient("RemoteControl-GUI");
+            guiClient = new MqttCustomClient("RemoteControl-GUI",groupId);
 
             new GamepadService(guiClient).start();
 
@@ -102,7 +103,7 @@ public class RemoteControlMain extends Application {
         // Check for "no-gui" argument
         if (args.length > 0 && args[0].equalsIgnoreCase("no-gui")) {
             System.out.println(">>> Starting in CLI Mode (No GUI) <<<");
-            runConsoleMode();
+            runConsoleMode("Group1");
         } else {
             System.out.println(">>> Starting in GUI Mode <<<");
             launch(args);
@@ -118,10 +119,10 @@ public class RemoteControlMain extends Application {
      * from the standard input, translating them into MQTT control messages.
      * </p>
      */
-    private static void runConsoleMode() {
+    private static void runConsoleMode(String groupId) {
         MqttCustomClient client = null;
         try {
-            client = new MqttCustomClient("RemoteControl-CLI");
+            client = new MqttCustomClient("RemoteControl-CLI",groupId);
             var simpleID = client.getSimpleID();
             System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
 

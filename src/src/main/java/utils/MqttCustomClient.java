@@ -52,8 +52,8 @@ public class MqttCustomClient {
      * @throws MqttException        If an error occurs during client creation.
      * @throws InterruptedException If the thread is interrupted while waiting for connection.
      */
-    public MqttCustomClient(String type) throws MqttException, InterruptedException {
-        this.simpleID = "GroupD";
+    public MqttCustomClient(String type, String uniqueId) throws MqttException, InterruptedException {
+        this.simpleID = uniqueId;
         this.statusTopic = type + "/U/"+ type + "-" + simpleID;
         String clientId = type + "-" + simpleID;
         this.client = new MqttAsyncClient(broker, clientId, new MemoryPersistence());

@@ -18,10 +18,10 @@ public class EmergencyGUI {
 
     /** Label to display the current connection status to the user. */
     private final JLabel statusLabel;
-    private EmergencyService emergencyService;
     private boolean isEmergencyStop;
-    public final String emergencyGuiEventTopic = "EmergencyGUI/E";
+    public final String emergencyGuiEventTopic;
     private final String clientType = "EmergencyGUI";
+    private final String groupId;
     private MqttCustomClient client;
 
     /**
@@ -31,9 +31,11 @@ public class EmergencyGUI {
      * Automatically initiates the asynchronous connection to the MQTT broker upon launch.
      * </p>
      */
-    public EmergencyGUI() {
+    public EmergencyGUI(String groupId) {
+        this.groupId = groupId;
+        this.emergencyGuiEventTopic = clientType + "/U/" + groupId + "/E/";
 
-        JFrame frame = new JFrame("Emergency GUI");
+        JFrame frame = new JFrame("Emergency GUI - "+ groupId);
         frame.setSize(500, 500);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setLocationRelativeTo(null);
@@ -166,7 +168,7 @@ public class EmergencyGUI {
      */
     private void connectMqtt() {
             try {
-                client = new MqttCustomClient(clientType);
+                client = new MqttCustomClient(clientType,groupId);
 
                 statusLabel.setText("Status: Connecting...");
                 System.out.println("Initializing Emergency service...");
@@ -194,6 +196,6 @@ public class EmergencyGUI {
      * @param args Command line arguments (not used).
      */
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(EmergencyGUI::new);
+        SwingUtilities.invokeLater(() -> new EmergencyGUI("Group1"));
     }
 }
