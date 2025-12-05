@@ -18,7 +18,6 @@ public class EmergencyGUI {
 
     /** Label to display the current connection status to the user. */
     private final JLabel statusLabel;
-    private EmergencyService emergencyService;
     private boolean isEmergencyStop;
     public final String emergencyGuiEventTopic;
     private final String clientType = "EmergencyGUI";
