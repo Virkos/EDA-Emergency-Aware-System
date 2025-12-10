@@ -7,6 +7,12 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import utils.MqttCustomClient;
 
+import javafx.application.Platform;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.layout.VBox;
+
 import java.util.Scanner;
 
 /**
@@ -42,50 +48,93 @@ public class RemoteControlMain extends Application {
     @Override
     public void start(Stage stage) {
         String groupId = getParameters().getNamed().getOrDefault("group", "Group1");
-        try {
-            // 1. Connect to MQTT
-            guiClient = new MqttCustomClient("RemoteControl-GUI",groupId);
 
-            new GamepadService(guiClient).start();
+        // 1. Create a simple "Loading" Scene
+        Label statusLabel = new Label("Connecting to Broker...");
+        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #333;");
 
-            // 2. Load FXML
-            FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
-            Scene scene = new Scene(fxmlLoader.load());
+        ProgressIndicator spinner = new ProgressIndicator(); // A nice spinning circle
 
-            // 3. Inject Client into Controller
-            RemoteControlGUI controller = fxmlLoader.getController();
-            controller.setMqttClient(guiClient);
+        VBox loadingRoot = new VBox(20, spinner, statusLabel);
+        loadingRoot.setAlignment(Pos.CENTER);
+        loadingRoot.setStyle("-fx-background-color: white;"); // Clean look
 
-            // 4. Setup Window
-            stage.setTitle("Hyperdrive Remote - " + guiClient.getSimpleID());
-            stage.setScene(scene);
+        Scene loadingScene = new Scene(loadingRoot, 300, 200);
 
-            // 5. Keyboard Shortcuts (Optional but recommended)
-            scene.setOnKeyPressed(event -> {
-                switch (event.getCode()) {
-                    case A, LEFT -> controller.handleLaneLeft();
-                    case D, RIGHT -> controller.handleLaneRight();
-                    case W, UP -> controller.increaseSpeed();
-                    case S, DOWN -> controller.decreaseSpeed();
-                    case ENTER, SPACE, E -> controller.handleUpdateSpeed();
-                }
-            });
+        // 2. Show the window IMMEDIATELY (so the user sees the message)
+        stage.setTitle("Hyperdrive Remote - Initializing");
+        stage.setScene(loadingScene);
+        stage.show();
 
-            // 6. Handle Clean Shutdown
-            stage.setOnCloseRequest(event -> {
-                System.out.println("Closing GUI...");
-                if (guiClient != null) guiClient.shutdown();
-                Platform.exit();
-                System.exit(0);
-            });
+        // 3. Run the blocking connection in a BACKGROUND thread
+        Thread.ofVirtual().start(() -> {
+            try {
+                // This BLOCKS the background thread, not the UI
+                guiClient = new MqttCustomClient("RemoteControl-GUI", groupId);
+                new GamepadService(guiClient).start();
 
-            stage.show();
+                // 4. Connection Successful: Switch to Main View on the UI Thread
+                Platform.runLater(() -> {
+                    try {
+                        launchMainView(stage, guiClient);
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        statusLabel.setText("Error loading Interface: " + e.getMessage());
+                        statusLabel.setStyle("-fx-text-fill: red;");
+                    }
+                });
 
-        } catch (Exception e) {
-            e.printStackTrace();
-            System.err.println("GUI Init Failed: " + e.getMessage());
-            System.exit(1);
-        }
+            } catch (Exception e) {
+                e.printStackTrace();
+                // 5. Connection Failed: Show error on the Loading Screen
+                Platform.runLater(() -> {
+                    spinner.setVisible(false); // Hide spinner
+                    statusLabel.setText("Connection Failed:\n" + e.getMessage());
+                    statusLabel.setStyle("-fx-text-fill: red; -fx-text-alignment: center;");
+                });
+            }
+        });
+    }
+
+    /**
+     * Helper method to load the main application once connection is secured.
+     * This contains your original Steps 2-6.
+     */
+    private void launchMainView(Stage stage, MqttCustomClient client) throws Exception {
+        // 2. Load FXML
+        FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
+        Scene scene = new Scene(fxmlLoader.load());
+
+        // 3. Inject Client into Controller
+        RemoteControlGUI controller = fxmlLoader.getController();
+        controller.setMqttClient(client);
+
+        // 4. Setup Main Window
+        stage.setTitle("Hyperdrive Remote - " + client.getSimpleID());
+        stage.setScene(scene);
+
+        // Resize slightly to fit the new content if needed
+        stage.sizeToScene();
+        stage.centerOnScreen();
+
+        // 5. Keyboard Shortcuts
+        scene.setOnKeyPressed(event -> {
+            switch (event.getCode()) {
+                case A, LEFT -> controller.handleLaneLeft();
+                case D, RIGHT -> controller.handleLaneRight();
+                case W, UP -> controller.increaseSpeed();
+                case S, DOWN -> controller.decreaseSpeed();
+                case ENTER, SPACE, E -> controller.handleUpdateSpeed();
+            }
+        });
+
+        // 6. Handle Clean Shutdown
+        stage.setOnCloseRequest(event -> {
+            System.out.println("Closing GUI...");
+            if (client != null) client.shutdown();
+            Platform.exit();
+            System.exit(0);
+        });
     }
 
     // --- MAIN ENTRY POINT (THE SWITCH) ---
@@ -100,12 +149,24 @@ public class RemoteControlMain extends Application {
      * @param args Command line arguments.
      */
     public static void main(String[] args) {
-        // Check for "no-gui" argument
-        if (args.length > 0 && args[0].equalsIgnoreCase("no-gui")) {
-            System.out.println(">>> Starting in CLI Mode (No GUI) <<<");
-            runConsoleMode("Group1");
+        boolean noGui = false;
+        String group = "Group1";
+
+        // Manually parse args to decide mode before JavaFX launches
+        for (String arg : args) {
+            if (arg.equalsIgnoreCase("no-gui")) {
+                noGui = true;
+            } else if (arg.startsWith("--group=")) {
+                group = arg.substring(8);
+            }
+        }
+
+        if (noGui) {
+            System.out.println(">>> Starting in CLI Mode (No GUI) - " + group + " <<<");
+            runConsoleMode(group);
         } else {
-            System.out.println(">>> Starting in GUI Mode <<<");
+            System.out.println(">>> Starting in GUI Mode - " + group + " <<<");
+            // launch(args) passes the raw args to JavaFX, which handles "--key=val" parsing for start()
             launch(args);
         }
     }
@@ -122,7 +183,7 @@ public class RemoteControlMain extends Application {
     private static void runConsoleMode(String groupId) {
         MqttCustomClient client = null;
         try {
-            client = new MqttCustomClient("RemoteControl-CLI",groupId);
+            client = new MqttCustomClient("RemoteControl-CLI", groupId);
             var simpleID = client.getSimpleID();
             System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
 
@@ -184,7 +245,7 @@ public class RemoteControlMain extends Application {
                                 } else if (parts.length == 2) {
                                     String preset = parts[1].toLowerCase();
                                     System.out.println("Sending PRESET " + preset);
-                                    applyLightPreset(preset, simpleID, client);
+                                    RemoteControl.applyLightPreset(preset, simpleID, client);
                                 } else {
                                     System.out.println("--- Lights Command Usage ---");
                                     System.out.println("  lights <presetName>");
@@ -211,40 +272,6 @@ public class RemoteControlMain extends Application {
             if (client != null) {
                 client.shutdown();
             }
-        }
-    }
-
-    /**
-     * Helper method for CLI mode to apply predefined light configurations.
-     *
-     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
-     * @param simpleID The unique client identifier.
-     * @param customClient The MQTT client instance.
-     */
-    private static void applyLightPreset(String preset, String simpleID, MqttCustomClient customClient) {
-        switch (preset) {
-            case "off" -> {
-                RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, customClient);
-            }
-            case "steady" -> {
-                RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, customClient);
-            }
-            case "police" -> {
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, customClient);
-                RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, customClient);
-            }
-            case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, customClient);
-            default -> System.out.println(">>> Unknown preset: " + preset);
         }
     }
 }
