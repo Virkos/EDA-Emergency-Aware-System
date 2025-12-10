@@ -68,7 +68,7 @@ public class MineService implements MqttCallback {
                 }
                 case "mine" -> {
                     // If payload: { "target": 1 }
-                    int targetGroup = root.path("payload").path("target").asInt();
+                    String targetGroup = root.path("payload").path("target").asText();
                     placeMine(targetGroup);
                 }
                 default -> System.err.println("Unknown or malformed intent: " + messageType);
@@ -112,8 +112,7 @@ public class MineService implements MqttCallback {
         System.out.println("Registered: " + groupName + " -> " + vehicleId);
     }
 
-    private void placeMine(int groupNumber) {
-        String targetGroupName = "Group" + groupNumber; // "Group1" or "Group2"
+    private void placeMine(String targetGroupName) {
 
         // Find the context that matches this group name
         VehicleContext targetVehicle = trackMap.values().stream()
@@ -125,7 +124,7 @@ public class MineService implements MqttCallback {
             mineSet.add(targetVehicle.lastPosition);
             System.out.println(">>> MINE PLACED! " + targetGroupName + " at position " + targetVehicle.lastPosition);
         } else {
-            System.err.println(">>> Cannot place mine: Group " + groupNumber + " not found or position unknown.");
+            System.err.println(">>> Cannot place mine: Group " + targetGroupName + " not found or position unknown.");
         }
     }
 
