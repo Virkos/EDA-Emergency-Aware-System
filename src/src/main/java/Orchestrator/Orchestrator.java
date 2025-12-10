@@ -8,16 +8,16 @@ import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
-import java.util.HashSet;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Orchestrator implements MqttCallback {
 
     public final String CLIENT_TYPE = "Orchestrator";
     public final String CLIENT_ID = "Manager";
 
-    private final Set<String> initializedVehicles = new HashSet<>();
+    private final Set<String> discoveredVehicles = ConcurrentHashMap.newKeySet();
     private String currentTarget = null;
     private MqttCustomClient client;
 
@@ -48,8 +48,8 @@ public class Orchestrator implements MqttCallback {
             String[] parts = topic.split("/");
             if (parts.length > 0) {
                 String vehicleId = parts[parts.length - 1];
-                if (!initializedVehicles.contains(vehicleId)) {
-                    initializedVehicles.add(vehicleId);
+                if (!discoveredVehicles.contains(vehicleId)) {
+                    discoveredVehicles.add(vehicleId);
                     System.out.println(" [!] Discovered Vehicle: " + vehicleId);
                 }
             }
@@ -162,8 +162,8 @@ public class Orchestrator implements MqttCallback {
         }
     }
 
-    public Set<String> getInitializedVehicles() {
-        return initializedVehicles;
+    public Set<String> getDiscoveredVehicles() {
+        return discoveredVehicles;
     }
 
     // --- MAIN ENTRY POINT ---
@@ -196,17 +196,17 @@ public class Orchestrator implements MqttCallback {
                 case "discover", "1" -> {
                     orchestrator.discover();
                     try { Thread.sleep(500); } catch (InterruptedException e) {}
-                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.println("Known Vehicles: " + orchestrator.getDiscoveredVehicles());
                 }
                 case "connect", "2" -> {
-                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.println("Known Vehicles: " + orchestrator.getDiscoveredVehicles());
                     System.out.print("Enter Vehicle ID (leave blank for Broadcast): ");
                     vehicleID = scanner.nextLine().trim();
                     orchestrator.connectVehicles(vehicleID);
                 }
                 case "deploy", "3" -> {
                     System.out.println("--- Dual-Group Deployment ---");
-                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.println("Known Vehicles: " + orchestrator.getDiscoveredVehicles());
 
                     // --- STEP 1: Deploy Group 1 ---
                     System.out.print("Enter Vehicle ID for GROUP 1: ");
