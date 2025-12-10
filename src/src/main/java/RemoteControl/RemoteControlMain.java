@@ -100,12 +100,24 @@ public class RemoteControlMain extends Application {
      * @param args Command line arguments.
      */
     public static void main(String[] args) {
-        // Check for "no-gui" argument
-        if (args.length > 0 && args[0].equalsIgnoreCase("no-gui")) {
-            System.out.println(">>> Starting in CLI Mode (No GUI) <<<");
-            runConsoleMode("Group1");
+        boolean noGui = false;
+        String group = "Group1";
+
+        // Manually parse args to decide mode before JavaFX launches
+        for (String arg : args) {
+            if (arg.equalsIgnoreCase("no-gui")) {
+                noGui = true;
+            } else if (arg.startsWith("--group=")) {
+                group = arg.substring(8);
+            }
+        }
+
+        if (noGui) {
+            System.out.println(">>> Starting in CLI Mode (No GUI) - " + group + " <<<");
+            runConsoleMode(group);
         } else {
-            System.out.println(">>> Starting in GUI Mode <<<");
+            System.out.println(">>> Starting in GUI Mode - " + group + " <<<");
+            // launch(args) passes the raw args to JavaFX, which handles "--key=val" parsing for start()
             launch(args);
         }
     }

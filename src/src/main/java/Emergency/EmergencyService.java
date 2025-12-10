@@ -289,7 +289,17 @@ public class EmergencyService implements MqttCallback {
     }
 
     public static void main(String[] args) throws MqttException, InterruptedException {
-        EmergencyService emergencyService = new EmergencyService("Group1");
+        String targetGroup = "Group1"; // Default
+
+        // Parse Arguments: Look for --group=GroupX
+        for (String arg : args) {
+            if (arg.startsWith("--group=")) {
+                targetGroup = arg.substring(8);
+            }
+        }
+
+        System.out.println(">>> Launching EmergencyService for: " + targetGroup);
+        EmergencyService emergencyService = new EmergencyService(targetGroup);
         emergencyService.startService();
     }
 }

@@ -25,7 +25,9 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
  * </p>
  */
 public class MqttCustomClient {
-    public static final String broker = "tcp://10.42.0.1:1883";
+    public static final String broker = System.getenv("MQTT_BROKER_URL") != null
+            ? System.getenv("MQTT_BROKER_URL")
+            :"tcp://10.42.0.1:1883";
 
     public final String simpleID;
     public final IMqttAsyncClient client;
