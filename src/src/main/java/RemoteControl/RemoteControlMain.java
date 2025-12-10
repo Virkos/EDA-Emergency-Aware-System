@@ -44,7 +44,7 @@ public class RemoteControlMain extends Application {
         String groupId = getParameters().getNamed().getOrDefault("group", "Group1");
         try {
             // 1. Connect to MQTT
-            guiClient = new MqttCustomClient("RemoteControl-GUI",groupId);
+            guiClient = new MqttCustomClient("RemoteControl-GUI", groupId);
 
             new GamepadService(guiClient).start();
 
@@ -134,7 +134,7 @@ public class RemoteControlMain extends Application {
     private static void runConsoleMode(String groupId) {
         MqttCustomClient client = null;
         try {
-            client = new MqttCustomClient("RemoteControl-CLI",groupId);
+            client = new MqttCustomClient("RemoteControl-CLI", groupId);
             var simpleID = client.getSimpleID();
             System.out.println("Type 'speed 500', 'stop', 'lane 300 0 -20', or 'exit'\n");
 
@@ -196,7 +196,7 @@ public class RemoteControlMain extends Application {
                                 } else if (parts.length == 2) {
                                     String preset = parts[1].toLowerCase();
                                     System.out.println("Sending PRESET " + preset);
-                                    applyLightPreset(preset, simpleID, client);
+                                    RemoteControl.applyLightPreset(preset, simpleID, client);
                                 } else {
                                     System.out.println("--- Lights Command Usage ---");
                                     System.out.println("  lights <presetName>");
@@ -223,40 +223,6 @@ public class RemoteControlMain extends Application {
             if (client != null) {
                 client.shutdown();
             }
-        }
-    }
-
-    /**
-     * Helper method for CLI mode to apply predefined light configurations.
-     *
-     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
-     * @param simpleID The unique client identifier.
-     * @param customClient The MQTT client instance.
-     */
-    private static void applyLightPreset(String preset, String simpleID, MqttCustomClient customClient) {
-        switch (preset) {
-            case "off" -> {
-                RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, customClient);
-            }
-            case "steady" -> {
-                RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, customClient);
-            }
-            case "police" -> {
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, customClient);
-                RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, customClient);
-                RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, customClient);
-            }
-            case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, customClient);
-            default -> System.out.println(">>> Unknown preset: " + preset);
         }
     }
 }

@@ -1,71 +1,110 @@
 package RemoteControl;
 
 import utils.MqttCustomClient;
+import java.util.StringJoiner;
 
 /**
- * Utility class for constructing and publishing MQTT commands to control vehicles.
+ * Utility class for constructing and publishing MQTT commands.
  * <p>
- * This class is stateless and provides static methods to format specific control messages
- * (Speed, Lane Change, Lights) into JSON payloads.
+ * UPDATED: Now supports "Batched" commands to send multiple light signals
+ * in a single MQTT payload, preventing race conditions.
  * </p>
  */
 public class RemoteControl {
 
-    /**
-     * Sends a speed control command to a specific vehicle or broadcast target.
-     *
-     * @param velocity     The target speed in mm/s (I guess?).
-     * @param acceleration The acceleration in mm/s^2 (I guess?).
-     * @param simpleID     The unique identifier of the client (used in the topic path).
-     * @param client       The MQTT client instance used to publish the message.
-     */
+    // --- 1. BASIC COMMANDS ---
+
     public static void setSpeed(int velocity, int acceleration, String simpleID, MqttCustomClient client) {
-        String speedTopic = "RemoteControl/U/" + simpleID + "/E/vehicles/speed/";
-        String speedMessage = "{ \"velocity\": " + velocity + ", \"acceleration\": " + acceleration + " }";
-        publish(client, speedTopic, speedMessage, 1, false);
+        String topic = "RemoteControl/U/" + simpleID + "/E/vehicles/speed/";
+        String payload = String.format("{ \"velocity\": %d, \"acceleration\": %d }", velocity, acceleration);
+        publish(client, topic, payload);
     }
 
-    /**
-     * Sends a lane change command to a specific vehicle.
-     *
-     * @param velocity         The speed during the lane change in mm/s.
-     * @param acceleration     The acceleration during the lane change in mm/s^2.
-     * @param offset           The lateral offset for the lane change (relative to current).
-     * @param offsetFromCenter The offset from the center of the lane (usually 0).
-     * @param simpleID         The unique identifier of the client.
-     * @param client           The MQTT client instance.
-     */
     public static void laneChange(int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, MqttCustomClient client) {
-        String laneTopic = "RemoteControl/U/" + simpleID + "/E/vehicles/laneChange/";
-        String laneMessage = String.format(
+        String topic = "RemoteControl/U/" + simpleID + "/E/vehicles/laneChange/";
+        String payload = String.format(
                 "{ \"velocity\": %d, \"acceleration\": %d, \"offset\": %d, \"offsetFromCenter\": %d }",
                 velocity, acceleration, offset, offsetFromCenter
         );
-        publish(client, laneTopic, laneMessage, 1, false);
+        publish(client, topic, payload);
+    }
+
+    // --- 2. LIGHTS (BATCHING SUPPORT) ---
+
+    /**
+     * Applies a predefined light preset by sending a SINGLE batched JSON payload.
+     * This moves the logic out of the GUI/CLI and into the core logic.
+     */
+    public static void applyLightPreset(String preset, String simpleID, MqttCustomClient client) {
+        BatchBuilder batch = new BatchBuilder();
+
+        switch (preset.toLowerCase()) {
+            case "off" -> batch
+                    .add("frontRed", "off", 0, 0, 0)
+                    .add("frontGreen", "off", 0, 0, 0)
+                    .add("tail", "off", 0, 0, 0)
+                    .add("engineRed", "off", 0, 0, 0)
+                    .add("engineGreen", "off", 0, 0, 0)
+                    .add("engineBlue", "off", 0, 0, 0);
+
+            case "steady" -> batch
+                    .add("tail", "steady", 15, 15, 0)
+                    .add("engineRed", "steady", 15, 15, 0);
+
+            case "police" -> batch
+                    .add("frontGreen", "off", 0, 0, 0)
+                    .add("tail", "off", 0, 0, 0)
+                    .add("engineRed", "off", 0, 0, 0)
+                    .add("engineGreen", "off", 0, 0, 0)
+                    // High frequency strobe for police effect
+                    .add("frontRed", "strobe", 0, 15, 200)
+                    .add("engineBlue", "strobe", 0, 15, 200);
+
+            case "pulse" -> batch
+                    .add("engineGreen", "fade", 0, 15, 100);
+
+            default -> {
+                System.out.println("Unknown preset: " + preset);
+                return;
+            }
+        }
+
+        // Send the combined payload once
+        String topic = "RemoteControl/U/" + simpleID + "/E/vehicles/lights/";
+        publish(client, topic, batch.buildJson());
     }
 
     /**
-     * Controls the lights of a specific vehicle or broadcast group.
-     *
-     * @param lightID   The ID of the light to control (e.g., "frontRed", "tail").
-     * @param effect    The effect to apply (e.g., "steady", "flash", "strobe").
-     * @param start     The starting intensity (0-255).
-     * @param end       The ending intensity (0-255).
-     * @param frequency The frequency of the effect in milliseconds.
-     * @param simpleID  The unique identifier of the client.
-     * @param client    The MQTT client instance.
+     * Legacy method for single light control (kept for CLI custom commands).
      */
     public static void lightsControl(String lightID, String effect, int start, int end, int frequency, String simpleID, MqttCustomClient client) {
-        String lightTopic = "RemoteControl/U/" + simpleID + "/E/vehicles/lights/";
-        String lightEffect = String.format(
-                "{ \"effect\": \"%s\", \"start\": %d, \"end\": %d, \"frequency\": %d }",
-                effect, start, end, frequency
-        );
-        String lightMessage = String.format("{ \"%s\": %s }", lightID, lightEffect);
-        publish(client, lightTopic, lightMessage, 1, false);
+        BatchBuilder batch = new BatchBuilder();
+        batch.add(lightID, effect, start, end, frequency);
+        publish(client, "RemoteControl/U/" + simpleID + "/E/vehicles/lights/", batch.buildJson());
     }
 
-    private static void publish(MqttCustomClient client, String topic, String content, int qos, boolean retained) {
-        client.publish(topic, content, qos, retained);
+    // --- 3. HELPER CLASS FOR BATCHING ---
+
+    private static class BatchBuilder {
+        private final StringJoiner jsonElements = new StringJoiner(", ");
+
+        public BatchBuilder add(String lightId, String effect, int start, int end, int freq) {
+            String element = String.format(
+                    "\"%s\": { \"effect\": \"%s\", \"start\": %d, \"end\": %d, \"frequency\": %d }",
+                    lightId, effect, start, end, freq
+            );
+            jsonElements.add(element);
+            return this;
+        }
+
+        public String buildJson() {
+            return "{" + jsonElements.toString() + "}";
+        }
+    }
+
+    private static void publish(MqttCustomClient client, String topic, String content) {
+        if (client != null) {
+            client.publish(topic, content, 1, false);
+        }
     }
 }
