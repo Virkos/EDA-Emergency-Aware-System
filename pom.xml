@@ -60,7 +60,7 @@
                             <archive>
                                 <manifest>
                                     <mainClass>
-                                        ch.quantasy.mqtt.tinkerforge.motorizedLinearPoti.RemoteControl.RemoteControlMain
+                                        ch.quantasy.mqtt.tinkerforge.motorizedLinearPoti.RemoteControl2.ControllerGUI
                                     </mainClass>
                                 </manifest>
                             </archive>

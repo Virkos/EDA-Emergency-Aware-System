@@ -1,9 +1,10 @@
-package RemoteControl;
+package Controller;
 
 import net.java.games.input.Component;
 import net.java.games.input.Controller;
 import net.java.games.input.ControllerEnvironment;
 import utils.MqttCustomClient;
+
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -17,7 +18,7 @@ import java.nio.file.StandardCopyOption;
  * It uses the JInput library to interface with input devices.
  * </p>
  */
-public class GamepadService {
+public class PS5Controller {
 
     // --- 1. NATIVE LIBRARY EXTRACTOR (Fixes UnsatisfiedLinkError) ---
     static {
@@ -48,7 +49,7 @@ public class GamepadService {
                 tempDir.toFile().deleteOnExit();
 
                 // Look for the file in the classpath
-                try (InputStream is = GamepadService.class.getResourceAsStream("/" + nativeLibName)) {
+                try (InputStream is = PS5Controller.class.getResourceAsStream("/" + nativeLibName)) {
                     if (is != null) {
                         Path tempFile = tempDir.resolve(nativeLibName);
                         Files.copy(is, tempFile, StandardCopyOption.REPLACE_EXISTING);
@@ -76,7 +77,7 @@ public class GamepadService {
      *
      * @param client The MQTT client wrapper used for communication.
      */
-    public GamepadService(MqttCustomClient client) {
+    public PS5Controller(MqttCustomClient client) {
         this.client = client;
         this.simpleID = client.getSimpleID();
     }
@@ -156,12 +157,26 @@ public class GamepadService {
      * @param controller The currently polled {@link Controller}.
      */
     private void processInput(Controller controller) {
-        float speedInput = 0;
+        String groupID = client.getSimpleID().split("-")[1];
+        String emergencyGUITopic = "EmergencyGUI/U/I/" + groupID + "/E/";
+        String mineCommandTopic = "RemoteControl2/U/I/" + simpleID + "/I/DropMine";
+
+        float triggerInput = 0;
         float steerInput = 0;
 
         for (Component comp : controller.getComponents()) {
-            if (comp.getIdentifier() == Component.Identifier.Axis.Y) {
-                speedInput = comp.getPollData();
+            if (comp.getIdentifier() == Component.Identifier.Axis.Z || comp.getIdentifier() == Component.Identifier.Axis.RX_ACCELERATION) {
+                triggerInput = comp.getPollData();
+            }
+            if (comp.getPollData() == 1.0f) {
+                if (comp.getIdentifier() == Component.Identifier.Button.Y) {
+                    client.publish(emergencyGUITopic, "true", 1, false);
+                    System.out.println("Triangle (PS5) or B (XBOBX) triggered : Emergency stop signal sent !");
+                }
+                if (comp.getIdentifier() == Component.Identifier.Button.B) {
+                    client.publish(mineCommandTopic, "true", 1, false);
+                    System.out.println("Circle (PS5) or A (XBOX) triggered : Mine was dropped !");
+                }
             }
             if (comp.getIdentifier() == Component.Identifier.Axis.RX ||
                     comp.getIdentifier() == Component.Identifier.Axis.Z) {
@@ -169,12 +184,12 @@ public class GamepadService {
             }
             if (comp.getIdentifier() == Component.Identifier.Button.A) {
                 if (comp.getPollData() == 1.0f) {
-                    RemoteControl.setSpeed(0, 2000, simpleID, client);
+                    //RemoteControl.setSpeed(0, 2000, simpleID, client);
                     System.out.println(">>> GAMEPAD: EMERGENCY STOP");
                 }
             }
         }
-        handleSpeed(speedInput);
+        handleSpeed(triggerInput);
         handleLaneChange(steerInput);
     }
 
@@ -189,7 +204,7 @@ public class GamepadService {
         int targetSpeed = (int) (-input * 900);
         if (Math.abs(targetSpeed - lastSpeed) > 10) {
             lastSpeed = targetSpeed;
-            RemoteControl.setSpeed(targetSpeed, 900, simpleID, client);
+            //RemoteControl.setSpeed(targetSpeed, 900, simpleID, client);
         }
     }
 
@@ -208,11 +223,11 @@ public class GamepadService {
         if (laneChangeReady) {
             if (input < -0.8) {
                 System.out.println(">>> Gamepad: Lane Left");
-                RemoteControl.laneChange(300, 300, -15, 0, simpleID, client);
+                //RemoteControl.laneChange(300, 300, -15, 0, simpleID, client);
                 laneChangeReady = false;
             } else if (input > 0.8) {
                 System.out.println(">>> Gamepad: Lane Right");
-                RemoteControl.laneChange(300, 300, 15, 0, simpleID, client);
+                //RemoteControl.laneChange(300, 300, 15, 0, simpleID, client);
                 laneChangeReady = false;
             }
         }
