@@ -1,5 +1,6 @@
 package RemoteControl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import utils.MqttCustomClient;
 import java.util.StringJoiner;
 
@@ -12,21 +13,44 @@ import java.util.StringJoiner;
  */
 public class RemoteControl {
 
+    private static final ObjectMapper mapper = new ObjectMapper();
+
+
+    private record SpeedPayload(int velocity, int acceleration) {}
+
+    private record LaneChangePayload(
+            int velocity,
+            int acceleration,
+            int offset,
+            int offsetFromCenter
+    ) {}
+
     // --- 1. BASIC COMMANDS ---
 
     public static void setSpeed(int velocity, int acceleration, String simpleID, MqttCustomClient client) {
         String topic = "RemoteControl/U/" + simpleID + "/E/vehicles/speed/";
-        String payload = String.format("{ \"velocity\": %d, \"acceleration\": %d }", velocity, acceleration);
-        publish(client, topic, payload);
+
+        try {
+            SpeedPayload command = new SpeedPayload(velocity, acceleration);
+            String payload = mapper.writeValueAsString(command);
+
+            publish(client, topic, payload);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public static void laneChange(int velocity, int acceleration, int offset, int offsetFromCenter, String simpleID, MqttCustomClient client) {
         String topic = "RemoteControl/U/" + simpleID + "/E/vehicles/laneChange/";
-        String payload = String.format(
-                "{ \"velocity\": %d, \"acceleration\": %d, \"offset\": %d, \"offsetFromCenter\": %d }",
-                velocity, acceleration, offset, offsetFromCenter
-        );
-        publish(client, topic, payload);
+
+        try {
+            LaneChangePayload command = new LaneChangePayload(velocity, acceleration, offset, offsetFromCenter);
+            String payload = mapper.writeValueAsString(command);
+
+            publish(client, topic, payload);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     // --- 2. LIGHTS (BATCHING SUPPORT) ---
