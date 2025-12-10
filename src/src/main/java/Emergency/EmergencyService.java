@@ -99,7 +99,7 @@ public class EmergencyService implements MqttCallback {
     public void connectComplete(boolean reconnect, String serverURI) {
         System.out.println("EmergencyService : connection complete. Reconnect=" + reconnect);
         try {
-            String onlineStatusTopic = "Emergency/S/online";
+            String onlineStatusTopic = "EmergencyService/U/" + groupId + "/S/online";
             String onlinePayload = "{\"value\":\"true\"}";
             this.publish(onlineStatusTopic, onlinePayload, 1, true);
         } catch (Exception e) {
@@ -212,7 +212,8 @@ public class EmergencyService implements MqttCallback {
             if (isEmergencyActive){
                 System.out.println("EmergencyService : message blocked");
             } else {
-                String mediationTopic = receivedTopic.replaceFirst("RemoteControl", "EmergencyService");
+                // "^[^/]+" matches the start of the string up to the first slash
+                String mediationTopic = receivedTopic.replaceFirst("^[^/]+", "EmergencyService");
                 try {
                     this.publish(mediationTopic, payload, 1, false);
                 } catch (Exception e) {
