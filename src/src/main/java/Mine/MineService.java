@@ -12,6 +12,7 @@ import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 import utils.MqttCustomClient;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -21,13 +22,8 @@ import java.util.concurrent.TimeUnit;
 public class MineService implements MqttCallback {
     private final String configIntentTopic = "MineService/I/";
 
-    // Store the full topic string to compare against incoming messages
-    private String topicGroup1;
-    private String topicGroup2;
-
-    // "volatile" is required because these are written by MQTT thread and read by Main thread
-    private volatile int firstVehicleLastPosition;
-    private volatile int secondVehicleLastPosition;
+    // Key = MQTT Topic string, Value = The Context (ID, Group, Position)
+    private final Map<String, VehicleContext> trackMap = new ConcurrentHashMap<>();
 
     // Use a Thread-Safe Set
     private final Set<Integer> mineSet = ConcurrentHashMap.newKeySet();
@@ -37,6 +33,18 @@ public class MineService implements MqttCallback {
 
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
+    // Inner class to hold the state of one vehicle
+    private static class VehicleContext {
+        String vehicleId;
+        String groupName;
+        volatile int lastPosition; // Dynamic position
+
+        public VehicleContext(String vehicleId, String groupName) {
+            this.vehicleId = vehicleId;
+            this.groupName = groupName;
+            this.lastPosition = 0;
+        }
+    }
     public MineService() throws MqttException, InterruptedException {
         this.client = new MqttCustomClient("MineService", "mine");
         client.client.setCallback(this);
@@ -69,68 +77,85 @@ public class MineService implements MqttCallback {
         }
 
         // 2. Handle Track Updates
-        if (topic.equals(topicGroup1)) {
-            handleVehicleMove(mqttMessage, 1);
-        } else if (topic.equals(topicGroup2)) {
-            handleVehicleMove(mqttMessage, 2);
+        if (trackMap.containsKey(topic)) {
+            handleVehicleMove(mqttMessage, trackMap.get(topic));
         }
     }
 
     // --- BUSINESS LOGIC ---
 
     private void setupGroups(GroupConfigPayload config) throws MqttException {
-        // Construct the full topics
-        this.topicGroup1 = "Anki/Vehicles/U/" + config.group1() + "/E/track";
-        this.topicGroup2 = "Anki/Vehicles/U/" + config.group2() + "/E/track";
+        // 1. Unsubscribe from old topics to prevent ghost messages
+        for (String oldTopic : trackMap.keySet()) {
+            try {
+                client.client.unsubscribe(oldTopic);
+            } catch (MqttException e) {
+                // Ignore errors if already unsubscribed
+            }
+        }
+        trackMap.clear();
 
-        // Subscribe dynamically
-        client.client.subscribe(topicGroup1, 1);
-        client.client.subscribe(topicGroup2, 1);
+        // 2. Register new ones
+        registerVehicle("Group1", config.group1());
+        registerVehicle("Group2", config.group2());
+    }
 
-        System.out.println("Configured! Group 1: " + config.group1() + ", Group 2: " + config.group2());
+    private void registerVehicle(String groupName, String vehicleId) throws MqttException {
+        String topic = "Anki/Vehicles/U/" + vehicleId + "/E/track";
+        VehicleContext context = new VehicleContext(vehicleId, groupName);
+
+        // Store in Map: Topic -> Context
+        trackMap.put(topic, context);
+
+        // Subscribe
+        client.client.subscribe(topic, 1);
+        System.out.println("Registered: " + groupName + " -> " + vehicleId);
     }
 
     private void placeMine(int groupNumber) {
-        int currentPosition = (groupNumber == 1) ? firstVehicleLastPosition : secondVehicleLastPosition;
+        String targetGroupName = "Group" + groupNumber; // "Group1" or "Group2"
 
-        // Check if position is valid (>0) before placing
-        if (currentPosition > 0) {
-            mineSet.add(currentPosition);
-            System.out.println(">>> MINE PLACED! Group " + groupNumber + " at position " + currentPosition);
+        // Find the context that matches this group name
+        VehicleContext targetVehicle = trackMap.values().stream()
+                .filter(ctx -> ctx.groupName.equals(targetGroupName))
+                .findFirst()
+                .orElse(null);
+
+        if (targetVehicle != null && targetVehicle.lastPosition > 0) {
+            mineSet.add(targetVehicle.lastPosition);
+            System.out.println(">>> MINE PLACED! " + targetGroupName + " at position " + targetVehicle.lastPosition);
         } else {
-            System.err.println(">>> Cannot place mine: Unknown position for Group " + groupNumber);
+            System.err.println(">>> Cannot place mine: Group " + groupNumber + " not found or position unknown.");
         }
     }
 
-    private void handleVehicleMove(MqttMessage mqttMessage, int groupNumber) throws Exception {
+    private void handleVehicleMove(MqttMessage mqttMessage, VehicleContext ctx) throws Exception {
         TrackMessage[] messages = mapper.readValue(mqttMessage.getPayload(), TrackMessage[].class);
 
         if (messages.length > 0) {
             int trackId = messages[0].value().trackId();
 
-            if (groupNumber == 1) {
-                this.firstVehicleLastPosition = trackId;
-            } else {
-                this.secondVehicleLastPosition = trackId;
-            }
+            // Update the position inside the context object
+            ctx.lastPosition = trackId;
 
             // Check for mines
             if (mineSet.contains(trackId)) {
-                System.out.println("BOOM! Group " + groupNumber + " hit a mine at " + trackId);
-                triggerEmergency(groupNumber);
-                mineSet.remove(trackId); // Mine explodes (is removed)
+                System.out.println("BOOM! " + ctx.groupName + " (" + ctx.vehicleId + ") hit a mine at " + trackId);
+
+                // Pass the groupName directly from the context
+                triggerEmergency(ctx.groupName);
+
+                mineSet.remove(trackId);
             }
         }
     }
 
-    private void triggerEmergency(int groupNumber) {
-        String groupName = (groupNumber == 1) ? "Group1" : "Group2";
+    private void triggerEmergency(String groupName) {
+        // Construct topic dynamically using the string
         String topic = "EmergencyGUI/U/" + groupName + "/E/";
 
         try {
-            // Send TRUE
             client.publish(topic, "true", 1, false);
-            // Schedule FALSE in 1 second (cleaner than Thread.sleep)
             scheduler.schedule(() -> {
                 try {
                     client.publish(topic, "false", 1, false);
