@@ -1,5 +1,6 @@
 package Orchestrator;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import utils.MqttCustomClient;
 import org.eclipse.paho.mqttv5.client.IMqttToken;
 import org.eclipse.paho.mqttv5.client.MqttCallback;
@@ -8,57 +9,39 @@ import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
-import java.util.HashSet;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The Orchestrator service responsible for managing the connection, discovery,
- * and configuration of vehicles and Emergency Services via MQTT.
- * <p>
- * This class acts as the central manager (Orchestration Pattern). It does not process
- * control data itself but "wires" independent components together by sending configuration
- * commands.
- * </p>
- * <p>
- * <strong>DUISE Topic Compliance:</strong>
- * <ul>
- * <li>Remote Control Output: <code>RemoteControl/U/{GroupId}/E/vehicles/#</code></li>
- * <li>Emergency Service Input (Config): <code>EmergencyService/U/{GroupId}/I</code></li>
- * <li>Emergency Service Output: <code>EmergencyService/U/{GroupId}/E/vehicles/#</code></li>
- * <li>Vehicle Input: <code>Anki/Vehicles/U/{VehicleId}/I</code></li>
- * </ul>
- * </p>
- */
 public class Orchestrator implements MqttCallback {
 
     public final String CLIENT_TYPE = "Orchestrator";
     public final String CLIENT_ID = "Manager";
 
-    private final Set<String> initializedVehicles = new HashSet<>();
-    // Track the currently selected target for this session. Null = Broadcast.
+    private final Set<String> discoveredVehicles = ConcurrentHashMap.newKeySet();
     private String currentTarget = null;
     private MqttCustomClient client;
 
-    /**
-     * Constructs a new Orchestrator instance.
-     * Initializes the MQTT client wrapper and subscribes to the topic for
-     * Anki vehicle discovery events.
-     */
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    // Helper Record for Configuration Payloads
+    private record ConfigPayload(String type, Object payload) {}
+
+    // Inner record for the specific subscription details
+    private record SubscriptionDetails(String topic, boolean subscribe) {}
+
     public Orchestrator() {
         try {
-            // Initialize the MQTT client using the project's wrapper.
-            // We provide a unique ID to avoid collisions if multiple managers ran (unlikely but safe).
             this.client = new MqttCustomClient(CLIENT_TYPE, CLIENT_ID);
             this.client.client.setCallback(this);
-
-            // Subscribe to vehicle discovery events
-            this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
+            this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1).waitForCompletion();
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
+    // --- MQTT CALLBACKS ---
     @Override
     public void disconnected(MqttDisconnectResponse disconnectResponse) {
         System.out.println("Mqtt Disconnected: " + disconnectResponse.getReasonString());
@@ -69,26 +52,14 @@ public class Orchestrator implements MqttCallback {
         System.out.println("Mqtt Error: " + exception.getMessage());
     }
 
-    /**
-     * Callback method triggered when a message arrives from the MQTT broker.
-     * <p>
-     * This method specifically listens for the vehicle discovery event topic
-     * and adds the discovered vehicle's ID to the {@code initializedVehicles} set.
-     * </p>
-     *
-     * @param topic   The topic name on which the message was published.
-     * @param message The actual message payload.
-     * @throws Exception If an error occurs during message processing.
-     */
     @Override
     public void messageArrived(String topic, MqttMessage message) throws Exception {
-        // Parse vehicle ID from topic: Anki/Hosts/<MAC>/<MODEL>/E/vehicle/discovered/<VEHICLE_ID>
         if (topic.contains("/E/vehicle/discovered/")) {
             String[] parts = topic.split("/");
             if (parts.length > 0) {
                 String vehicleId = parts[parts.length - 1];
-                if (!initializedVehicles.contains(vehicleId)) {
-                    initializedVehicles.add(vehicleId);
+                if (!discoveredVehicles.contains(vehicleId)) {
+                    discoveredVehicles.add(vehicleId);
                     System.out.println(" [!] Discovered Vehicle: " + vehicleId);
                 }
             }
@@ -96,24 +67,12 @@ public class Orchestrator implements MqttCallback {
     }
 
     @Override
-    public void deliveryComplete(IMqttToken token) {
-        // Not needed for this logic
-    }
+    public void deliveryComplete(IMqttToken token) {}
 
-    /**
-     * Callback method triggered when the connection to the broker is fully established or re-established.
-     * <p>
-     * Re-subscribes to the vehicle discovery topic to ensure continuous monitoring.
-     * </p>
-     *
-     * @param reconnect True if the connection was the result of an automatic reconnect.
-     * @param serverURI The URI of the server connected to.
-     */
     @Override
     public void connectComplete(boolean reconnect, String serverURI) {
         System.out.println("Connected to: " + serverURI);
         try {
-            // Re-subscribe on reconnect
             this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
         } catch (MqttException e) {
             e.printStackTrace();
@@ -121,13 +80,10 @@ public class Orchestrator implements MqttCallback {
     }
 
     @Override
-    public void authPacketArrived(int reasonCode, MqttProperties properties) {
-    }
+    public void authPacketArrived(int reasonCode, MqttProperties properties) {}
+
 
     // --- 1. DISCOVERY ---
-    /**
-     * Publishes a message to the `Anki/Hosts/U/I` topic to trigger Anki host discovery.
-     */
     public void discover() {
         String topic = "Anki/Hosts/U/I";
         String payload = "{\"type\": \"discover\", \"payload\": { \"value\": true }}";
@@ -135,15 +91,8 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 2. CONNECTION ---
-    /**
-     * Sends an MQTT command to connect to a specific vehicle or all vehicles (broadcast).
-     * Updates the {@code currentTarget} field to track the selected mode.
-     *
-     * @param vehicleID The ID of the vehicle to connect to. If {@code null} or blank, it connects to all (broadcast).
-     */
     public void connectVehicles(String vehicleID) {
         this.currentTarget = (vehicleID != null && !vehicleID.isBlank()) ? vehicleID : null;
-
         String topic;
         if (this.currentTarget != null) {
             topic = "Anki/Vehicles/U/" + this.currentTarget + "/I/";
@@ -152,16 +101,10 @@ public class Orchestrator implements MqttCallback {
             topic = "Anki/Vehicles/U/I/";
             System.out.println("Connecting to ALL vehicles (Broadcast)");
         }
-
         String payload = "{\"type\": \"connect\", \"payload\": { \"value\": true }}";
         send(topic, payload);
     }
 
-    /**
-     * Sends an MQTT command to disconnect the currently targeted vehicle(s).
-     * If a specific target is set, it sends a disconnect command to that vehicle;
-     * otherwise, it sends a broadcast disconnect to all vehicles.
-     */
     public void disconnectTarget() {
         if (this.currentTarget != null) {
             System.out.println("Disconnecting specific vehicle: " + this.currentTarget);
@@ -177,80 +120,72 @@ public class Orchestrator implements MqttCallback {
     }
 
     // --- 3. CONFIGURE EMERGENCY SERVICE ---
-    /**
-     * Configures the specific EmergencyService mediator (identified by groupId) to subscribe
-     * to remote control traffic from that same group.
-     * <p>
-     * <strong>Pattern:</strong>
-     * Config Topic: <code>EmergencyService/U/{GroupId}/I</code><br>
-     * Target Topic: <code>RemoteControl/U/{GroupId}/E/vehicles/#</code>
-     * </p>
-     * * @param groupId The unique ID of the service group (e.g., "Group1").
-     */
     public void subscribeEmergencyToRemoteTopic(String groupId) {
-        // Send config to the specific service Intent topic
         String configTopic = "EmergencyService/U/" + groupId + "/I";
+        try {
+            // reuse the helper records
+            SubscriptionDetails details = new SubscriptionDetails("RemoteControl/U/" + groupId + "/E/vehicles/#", true);
+            ConfigPayload config = new ConfigPayload("config", details);
 
-        // Tell the service to listen to the Remote Control events for this group
-        // Note: We used /U/ in RemoteControl.java, so we match it here.
-        String payload = "topic: RemoteControl/U/" + groupId + "/E/vehicles/# subscribe: true";
-
-        send(configTopic, payload);
-        System.out.println("Orchestrator: Wired EmergencyService (" + groupId + ") -> RemoteControl/U/" + groupId);
+            send(configTopic, mapper.writeValueAsString(config));
+            System.out.println("Orchestrator: Wired EmergencyService (" + groupId + ") -> RemoteControl/U/" + groupId);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     // --- 4. CONFIGURE VEHICLES ---
-    /**
-     * Configures the specific vehicle to subscribe to the output topics of the
-     * designated EmergencyService group.
-     * <p>
-     * This redirects all control commands to flow through the EmergencyService mediator.
-     * </p>
-     * * @param vehicleId The ID of the vehicle to configure.
-     * @param groupId   The ID of the service group (e.g., "Group1") that will control this vehicle.
-     */
     public void subscribeVehicleToEmergencyStopTopic(String vehicleId, String groupId) {
-        // Target the specific vehicle's Intent topic
         String vehicleTarget = "Anki/Vehicles/U/" + vehicleId + "/I/";
-
-        // The Service outputs all commands (normal and panic) to these topics:
-        // EmergencyService/U/{groupId}/E/vehicles/...
-
-        // 1. Speed Subscription (Normal + Panic)
         sendSubscription(vehicleTarget, "speedSubscription", "EmergencyService/U/" + groupId + "/E/vehicles/speed/");
         sendSubscription(vehicleTarget, "speedSubscription", "EmergencyService/U/" + groupId + "/E/vehicles/panic");
-
-        // 2. Lane Change Subscription
         sendSubscription(vehicleTarget, "laneSubscription", "EmergencyService/U/" + groupId + "/E/vehicles/laneChange/");
-
-        // 3. Lights Subscription
         sendSubscription(vehicleTarget, "lightsSubscription", "EmergencyService/U/" + groupId + "/E/vehicles/lights/");
         sendSubscription(vehicleTarget, "lightsSubscription", "EmergencyService/U/" + groupId + "/E/vehicles/lights");
-
         System.out.println("Orchestrator: Wired Vehicle " + vehicleId + " -> EmergencyService Output (" + groupId + ")");
     }
 
-    /**
-     * Helper method to format and send a JSON subscription payload to the Anki Gateway.
-     *
-     * @param topic The target topic for the Anki Gateway.
-     * @param type The type of subscription command (e.g., "speedSubscription").
-     * @param topicToSubscribe The MQTT topic filter the vehicle should subscribe to.
-     */
-    private void sendSubscription(String topic, String type, String topicToSubscribe) {
-        String payload = String.format(
-                "{ \"type\": \"%s\", \"payload\": { \"topic\": \"%s\", \"subscribe\": true } }",
-                type, topicToSubscribe
-        );
-        send(topic, payload);
+    // --- 5. CONFIGURE MINE SERVICE ---
+    public void configureMineService(String vehicleId1, String vehicleId2) {
+        String topic = "MineService/I/";
+
+        try {
+            // Create a simple map for the group config
+            Map<String, String> groups = Map.of(
+                    "Group1", vehicleId1,
+                    "Group2", vehicleId2
+            );
+
+            // Wrap it
+            ConfigPayload message = new ConfigPayload("config", groups);
+
+            // Serialize
+            String jsonPayload = mapper.writeValueAsString(message);
+
+            send(topic, jsonPayload);
+            System.out.println("Orchestrator: Configured MineService with G1=" + vehicleId1 + ", G2=" + vehicleId2);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
-    /**
-     * Helper method to publish a message via the MQTT client.
-     *
-     * @param topic The destination topic.
-     * @param payload The content of the message.
-     */
+    // --- HELPERS ---
+    private void sendSubscription(String targetTopic, String type, String topicToSubscribe) {
+        try {
+            SubscriptionDetails details = new SubscriptionDetails(topicToSubscribe, true);
+
+            // Use the 'type' passed in (e.g., "speedSubscription", "lightsSubscription")
+            ConfigPayload message = new ConfigPayload(type, details);
+
+            String jsonPayload = mapper.writeValueAsString(message);
+
+            send(targetTopic, jsonPayload);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     private void send(String topic, String payload) {
         try {
             if (client != null) {
@@ -262,22 +197,13 @@ public class Orchestrator implements MqttCallback {
         }
     }
 
-    public Set<String> getInitializedVehicles() {
-        return initializedVehicles;
+    public Set<String> getDiscoveredVehicles() {
+        return discoveredVehicles;
     }
 
     // --- MAIN ENTRY POINT ---
-    /**
-     * Main entry point for the Orchestrator application (CLI mode).
-     * Initializes the Orchestrator, displays a menu of commands, and processes user input
-     * to perform discovery, connection, and deployment/wiring tasks.
-     *
-     * @param args Command line arguments (not used).
-     */
     public static void main(String[] args) {
         Orchestrator orchestrator = new Orchestrator();
-        // Wait a moment for potential discovery on startup
-        try { Thread.sleep(1000); } catch (InterruptedException e) {}
 
         Scanner scanner = new Scanner(System.in);
 
@@ -287,7 +213,7 @@ public class Orchestrator implements MqttCallback {
         System.out.println("Available commands:");
         System.out.println("  1. discover   -> Find Anki hosts");
         System.out.println("  2. connect    -> Connect vehicle(s) (Selection step)");
-        System.out.println("  3. deploy     -> Wire specific Vehicle to specific Service Group");
+        System.out.println("  3. deploy     -> Wire Group 1 & 2 + Mine Service");
         System.out.println("  4. exit       -> Quit");
         System.out.print("\nCommand > ");
 
@@ -304,32 +230,45 @@ public class Orchestrator implements MqttCallback {
                 case "discover", "1" -> {
                     orchestrator.discover();
                     try { Thread.sleep(500); } catch (InterruptedException e) {}
-                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.println("Known Vehicles: " + orchestrator.getDiscoveredVehicles());
                 }
                 case "connect", "2" -> {
-                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.println("Known Vehicles: " + orchestrator.getDiscoveredVehicles());
                     System.out.print("Enter Vehicle ID (leave blank for Broadcast): ");
                     vehicleID = scanner.nextLine().trim();
                     orchestrator.connectVehicles(vehicleID);
                 }
                 case "deploy", "3" -> {
-                    System.out.println("--- Deployment Configuration ---");
-                    System.out.println("Known Vehicles: " + orchestrator.getInitializedVehicles());
+                    System.out.println("--- Dual-Group Deployment ---");
+                    System.out.println("Known Vehicles: " + orchestrator.getDiscoveredVehicles());
 
-                    System.out.print("Enter Target Vehicle ID: ");
-                    String vId = scanner.nextLine().trim();
-
-                    System.out.print("Enter Service Group ID (e.g., Group1): ");
-                    String gId = scanner.nextLine().trim();
-
-                    if (!vId.isEmpty() && !gId.isEmpty()) {
-                        // 1. Configure the Service to listen to the Remote (Group X)
-                        orchestrator.subscribeEmergencyToRemoteTopic(gId);
-                        // 2. Configure the Vehicle to listen to the Service (Group X)
-                        orchestrator.subscribeVehicleToEmergencyStopTopic(vId, gId);
-                    } else {
-                        System.out.println("Error: Deployment failed. Vehicle ID and Group ID are required.");
+                    // --- STEP 1: Deploy Group 1 ---
+                    System.out.print("Enter Vehicle ID for GROUP 1: ");
+                    String vId1 = scanner.nextLine().trim();
+                    if (vId1.isEmpty()) {
+                        System.out.println("Aborted: ID required for Group 1.");
+                        break;
                     }
+                    String gId1 = "Group1"; // Hardcoded
+                    orchestrator.subscribeEmergencyToRemoteTopic(gId1);
+                    orchestrator.subscribeVehicleToEmergencyStopTopic(vId1, gId1);
+                    System.out.println(">>> Group 1 Deployed.");
+
+                    // --- STEP 2: Deploy Group 2 ---
+                    System.out.print("Enter Vehicle ID for GROUP 2: ");
+                    String vId2 = scanner.nextLine().trim();
+                    if (vId2.isEmpty()) {
+                        System.out.println("Aborted: ID required for Group 2.");
+                        break;
+                    }
+                    String gId2 = "Group2"; // Hardcoded
+                    orchestrator.subscribeEmergencyToRemoteTopic(gId2);
+                    orchestrator.subscribeVehicleToEmergencyStopTopic(vId2, gId2);
+                    System.out.println(">>> Group 2 Deployed.");
+
+                    // --- STEP 3: Configure Mine Service ---
+                    System.out.println(">>> Configuring Mine Service...");
+                    orchestrator.configureMineService(vId1, vId2);
                 }
                 case "exit", "4" -> {
                     System.out.println("Exiting...");
