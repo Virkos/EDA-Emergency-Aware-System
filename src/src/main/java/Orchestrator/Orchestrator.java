@@ -35,7 +35,7 @@ public class Orchestrator implements MqttCallback {
         try {
             this.client = new MqttCustomClient(CLIENT_TYPE, CLIENT_ID);
             this.client.client.setCallback(this);
-            this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1);
+            this.client.client.subscribe("Anki/Hosts/+/+/E/vehicle/discovered/#", 1).waitForCompletion();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -204,7 +204,6 @@ public class Orchestrator implements MqttCallback {
     // --- MAIN ENTRY POINT ---
     public static void main(String[] args) {
         Orchestrator orchestrator = new Orchestrator();
-        try { Thread.sleep(1000); } catch (InterruptedException e) {}
 
         Scanner scanner = new Scanner(System.in);
 
