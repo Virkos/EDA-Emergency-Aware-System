@@ -160,7 +160,6 @@ public class MqttCustomClient {
     public void shutdown() {
         try {
             System.out.println("Shutting down client...");
-            RemoteControl.setSpeed(0, 2000, this.simpleID, this);
             publish(statusTopic + "/online", "{\"value\":false}", 1, true);
             Thread.sleep(500);
             client.disconnect();
