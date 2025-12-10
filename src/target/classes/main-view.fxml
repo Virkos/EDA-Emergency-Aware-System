@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.text.Font?>
+
+<Pane fx:id="backgroundPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="RemoteControl.ControllerGUI">
+    <children>
+        <Label layoutX="35.0" layoutY="25.0" text="Controller Feedback">
+            <font><Font name="System Bold" size="14.0" /></font>
+        </Label>
+        <Label fx:id="feedbackLabel" layoutX="35.0" layoutY="50.0" text="Awaiting Input..." textFill="#035d88">
+            <font><Font name="System Bold" size="18.0" /></font>
+        </Label>
+        <Separator layoutX="35.0" layoutY="80.0" prefWidth="300.0" />
+        <Label layoutX="430.0" layoutY="90.0" text="Speed">
+            <font><Font name="System Bold" size="12.0" /></font>
+        </Label>
+
+        <Slider fx:id="speedSlider" blockIncrement="50.0" layoutX="430.0" layoutY="115.0" majorTickUnit="200.0" max="1000.0" minorTickCount="3" orientation="VERTICAL" prefHeight="200.0" showTickLabels="true" showTickMarks="true" snapToTicks="true" />
+
+        <Button fx:id="updateSpeed" layoutX="485.0" layoutY="188.0" mnemonicParsing="false" onAction="#handleUpdateSpeed" prefHeight="40.0" prefWidth="60.0" text="GO" textAlignment="CENTER">
+            <font><Font name="System Bold" size="14.0" /></font>
+        </Button>
+
+        <ToggleButton fx:id="sportModeToggle" layoutX="485.0" layoutY="250.0" mnemonicParsing="false" onAction="#handleSportMode" text="Sport Mode" />
+
+
+        <Label layoutX="61.0" layoutY="140.0" text="Lane Change">
+            <font><Font name="System Bold" size="12.0" /></font>
+        </Label>
+
+        <Button fx:id="leftButton" layoutX="50.0" layoutY="170.0" mnemonicParsing="false" onAction="#handleLaneLeft" prefHeight="60.0" prefWidth="60.0" style="-fx-shape: &quot;M 20 0 L 0 10 L 20 20 Z&quot;; -fx-background-color: #e0e0e0; -fx-cursor: hand;" />
+
+        <Button fx:id="rightButton" layoutX="130.0" layoutY="170.0" mnemonicParsing="false" onAction="#handleLaneRight" prefHeight="60.0" prefWidth="60.0" style="-fx-shape: &quot;M 0 0 L 20 10 L 0 20 Z&quot;; -fx-background-color: #e0e0e0; -fx-cursor: hand;" />
+
+
+        <Separator layoutX="40.0" layoutY="290.0" prefWidth="300.0" />
+        <Label layoutX="40.0" layoutY="300.0" text="Lights (Presets)">
+            <font><Font name="System Bold" size="12.0" /></font>
+        </Label>
+
+        <Button layoutX="40.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsOff" prefWidth="70.0" style="-fx-background-color: #ffcccc;" text="Off" />
+        <Button layoutX="120.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsSteady" prefWidth="70.0" text="Steady" />
+        <Button layoutX="200.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsPolice" prefWidth="70.0" style="-fx-background-color: #ccccff;" text="Police" />
+        <Button layoutX="280.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsPulse" prefWidth="70.0" text="Pulse" />
+
+    </children>
+</Pane>
