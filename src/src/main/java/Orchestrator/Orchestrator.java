@@ -1,5 +1,6 @@
 package Orchestrator;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import utils.MqttCustomClient;
 import org.eclipse.paho.mqttv5.client.IMqttToken;
 import org.eclipse.paho.mqttv5.client.MqttCallback;
@@ -8,6 +9,7 @@ import org.eclipse.paho.mqttv5.common.MqttException;
 import org.eclipse.paho.mqttv5.common.MqttMessage;
 import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
+import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,6 +22,14 @@ public class Orchestrator implements MqttCallback {
     private final Set<String> discoveredVehicles = ConcurrentHashMap.newKeySet();
     private String currentTarget = null;
     private MqttCustomClient client;
+
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    // Helper Record for Configuration Payloads
+    private record ConfigPayload(String type, Object payload) {}
+
+    // Inner record for the specific subscription details
+    private record SubscriptionDetails(String topic, boolean subscribe) {}
 
     public Orchestrator() {
         try {
@@ -112,9 +122,16 @@ public class Orchestrator implements MqttCallback {
     // --- 3. CONFIGURE EMERGENCY SERVICE ---
     public void subscribeEmergencyToRemoteTopic(String groupId) {
         String configTopic = "EmergencyService/U/" + groupId + "/I";
-        String payload = "topic: RemoteControl/U/" + groupId + "/E/vehicles/# subscribe: true";
-        send(configTopic, payload);
-        System.out.println("Orchestrator: Wired EmergencyService (" + groupId + ") -> RemoteControl/U/" + groupId);
+        try {
+            // reuse the helper records
+            SubscriptionDetails details = new SubscriptionDetails("RemoteControl/U/" + groupId + "/E/vehicles/#", true);
+            ConfigPayload config = new ConfigPayload("config", details);
+
+            send(configTopic, mapper.writeValueAsString(config));
+            System.out.println("Orchestrator: Wired EmergencyService (" + groupId + ") -> RemoteControl/U/" + groupId);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     // --- 4. CONFIGURE VEHICLES ---
@@ -128,27 +145,45 @@ public class Orchestrator implements MqttCallback {
         System.out.println("Orchestrator: Wired Vehicle " + vehicleId + " -> EmergencyService Output (" + groupId + ")");
     }
 
-    // --- 5. CONFIGURE MINE SERVICE (UPDATED) ---
+    // --- 5. CONFIGURE MINE SERVICE ---
     public void configureMineService(String vehicleId1, String vehicleId2) {
         String topic = "MineService/I/";
 
-        // COMPLIANCE FIX: Wrapped in "type": "config" structure
-        String payload = String.format(
-                "{\"type\": \"config\", \"payload\": {\"Group1\": \"%s\", \"Group2\": \"%s\"}}",
-                vehicleId1, vehicleId2
-        );
+        try {
+            // Create a simple map for the group config
+            Map<String, String> groups = Map.of(
+                    "Group1", vehicleId1,
+                    "Group2", vehicleId2
+            );
 
-        send(topic, payload);
-        System.out.println("Orchestrator: Configured MineService with G1=" + vehicleId1 + ", G2=" + vehicleId2);
+            // Wrap it
+            ConfigPayload message = new ConfigPayload("config", groups);
+
+            // Serialize
+            String jsonPayload = mapper.writeValueAsString(message);
+
+            send(topic, jsonPayload);
+            System.out.println("Orchestrator: Configured MineService with G1=" + vehicleId1 + ", G2=" + vehicleId2);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     // --- HELPERS ---
-    private void sendSubscription(String topic, String type, String topicToSubscribe) {
-        String payload = String.format(
-                "{ \"type\": \"%s\", \"payload\": { \"topic\": \"%s\", \"subscribe\": true } }",
-                type, topicToSubscribe
-        );
-        send(topic, payload);
+    private void sendSubscription(String targetTopic, String type, String topicToSubscribe) {
+        try {
+            SubscriptionDetails details = new SubscriptionDetails(topicToSubscribe, true);
+
+            // Use the 'type' passed in (e.g., "speedSubscription", "lightsSubscription")
+            ConfigPayload message = new ConfigPayload(type, details);
+
+            String jsonPayload = mapper.writeValueAsString(message);
+
+            send(targetTopic, jsonPayload);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void send(String topic, String payload) {
