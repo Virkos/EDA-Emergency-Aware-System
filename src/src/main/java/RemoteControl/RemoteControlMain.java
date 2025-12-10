@@ -7,6 +7,12 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import utils.MqttCustomClient;
 
+import javafx.application.Platform;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.layout.VBox;
+
 import java.util.Scanner;
 
 /**
@@ -42,50 +48,93 @@ public class RemoteControlMain extends Application {
     @Override
     public void start(Stage stage) {
         String groupId = getParameters().getNamed().getOrDefault("group", "Group1");
-        try {
-            // 1. Connect to MQTT
-            guiClient = new MqttCustomClient("RemoteControl-GUI", groupId);
 
-            new GamepadService(guiClient).start();
+        // 1. Create a simple "Loading" Scene
+        Label statusLabel = new Label("Connecting to Broker...");
+        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #333;");
 
-            // 2. Load FXML
-            FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
-            Scene scene = new Scene(fxmlLoader.load());
+        ProgressIndicator spinner = new ProgressIndicator(); // A nice spinning circle
 
-            // 3. Inject Client into Controller
-            RemoteControlGUI controller = fxmlLoader.getController();
-            controller.setMqttClient(guiClient);
+        VBox loadingRoot = new VBox(20, spinner, statusLabel);
+        loadingRoot.setAlignment(Pos.CENTER);
+        loadingRoot.setStyle("-fx-background-color: white;"); // Clean look
 
-            // 4. Setup Window
-            stage.setTitle("Hyperdrive Remote - " + guiClient.getSimpleID());
-            stage.setScene(scene);
+        Scene loadingScene = new Scene(loadingRoot, 300, 200);
 
-            // 5. Keyboard Shortcuts (Optional but recommended)
-            scene.setOnKeyPressed(event -> {
-                switch (event.getCode()) {
-                    case A, LEFT -> controller.handleLaneLeft();
-                    case D, RIGHT -> controller.handleLaneRight();
-                    case W, UP -> controller.increaseSpeed();
-                    case S, DOWN -> controller.decreaseSpeed();
-                    case ENTER, SPACE, E -> controller.handleUpdateSpeed();
-                }
-            });
+        // 2. Show the window IMMEDIATELY (so the user sees the message)
+        stage.setTitle("Hyperdrive Remote - Initializing");
+        stage.setScene(loadingScene);
+        stage.show();
 
-            // 6. Handle Clean Shutdown
-            stage.setOnCloseRequest(event -> {
-                System.out.println("Closing GUI...");
-                if (guiClient != null) guiClient.shutdown();
-                Platform.exit();
-                System.exit(0);
-            });
+        // 3. Run the blocking connection in a BACKGROUND thread
+        Thread.ofVirtual().start(() -> {
+            try {
+                // This BLOCKS the background thread, not the UI
+                guiClient = new MqttCustomClient("RemoteControl-GUI", groupId);
+                new GamepadService(guiClient).start();
 
-            stage.show();
+                // 4. Connection Successful: Switch to Main View on the UI Thread
+                Platform.runLater(() -> {
+                    try {
+                        launchMainView(stage, guiClient);
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        statusLabel.setText("Error loading Interface: " + e.getMessage());
+                        statusLabel.setStyle("-fx-text-fill: red;");
+                    }
+                });
 
-        } catch (Exception e) {
-            e.printStackTrace();
-            System.err.println("GUI Init Failed: " + e.getMessage());
-            System.exit(1);
-        }
+            } catch (Exception e) {
+                e.printStackTrace();
+                // 5. Connection Failed: Show error on the Loading Screen
+                Platform.runLater(() -> {
+                    spinner.setVisible(false); // Hide spinner
+                    statusLabel.setText("Connection Failed:\n" + e.getMessage());
+                    statusLabel.setStyle("-fx-text-fill: red; -fx-text-alignment: center;");
+                });
+            }
+        });
+    }
+
+    /**
+     * Helper method to load the main application once connection is secured.
+     * This contains your original Steps 2-6.
+     */
+    private void launchMainView(Stage stage, MqttCustomClient client) throws Exception {
+        // 2. Load FXML
+        FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
+        Scene scene = new Scene(fxmlLoader.load());
+
+        // 3. Inject Client into Controller
+        RemoteControlGUI controller = fxmlLoader.getController();
+        controller.setMqttClient(client);
+
+        // 4. Setup Main Window
+        stage.setTitle("Hyperdrive Remote - " + client.getSimpleID());
+        stage.setScene(scene);
+
+        // Resize slightly to fit the new content if needed
+        stage.sizeToScene();
+        stage.centerOnScreen();
+
+        // 5. Keyboard Shortcuts
+        scene.setOnKeyPressed(event -> {
+            switch (event.getCode()) {
+                case A, LEFT -> controller.handleLaneLeft();
+                case D, RIGHT -> controller.handleLaneRight();
+                case W, UP -> controller.increaseSpeed();
+                case S, DOWN -> controller.decreaseSpeed();
+                case ENTER, SPACE, E -> controller.handleUpdateSpeed();
+            }
+        });
+
+        // 6. Handle Clean Shutdown
+        stage.setOnCloseRequest(event -> {
+            System.out.println("Closing GUI...");
+            if (client != null) client.shutdown();
+            Platform.exit();
+            System.exit(0);
+        });
     }
 
     // --- MAIN ENTRY POINT (THE SWITCH) ---

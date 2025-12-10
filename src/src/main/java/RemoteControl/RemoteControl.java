@@ -1,6 +1,7 @@
 package RemoteControl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import utils.MqttCustomClient;
 import java.util.StringJoiner;
 
@@ -110,19 +111,28 @@ public class RemoteControl {
     // --- 3. HELPER CLASS FOR BATCHING ---
 
     private static class BatchBuilder {
-        private final StringJoiner jsonElements = new StringJoiner(", ");
+        // 1. Use Jackson's node factory
+        private final ObjectNode rootNode = mapper.createObjectNode();
 
         public BatchBuilder add(String lightId, String effect, int start, int end, int freq) {
-            String element = String.format(
-                    "\"%s\": { \"effect\": \"%s\", \"start\": %d, \"end\": %d, \"frequency\": %d }",
-                    lightId, effect, start, end, freq
-            );
-            jsonElements.add(element);
+            // 2. Build the child object safely
+            ObjectNode lightNode = mapper.createObjectNode();
+            lightNode.put("effect", effect);
+            lightNode.put("start", start);
+            lightNode.put("end", end);
+            lightNode.put("frequency", freq);
+
+            // 3. Add to root
+            rootNode.set(lightId, lightNode);
             return this;
         }
 
         public String buildJson() {
-            return "{" + jsonElements.toString() + "}";
+            try {
+                return mapper.writeValueAsString(rootNode);
+            } catch (Exception e) {
+                return "{}";
+            }
         }
     }
 
