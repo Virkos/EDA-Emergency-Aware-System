@@ -1,53 +1,175 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Rectangle?>
 <?import javafx.scene.text.Font?>
 
-<Pane fx:id="backgroundPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="RemoteControl.ControllerGUI">
-    <children>
-        <Label layoutX="35.0" layoutY="25.0" text="Controller Feedback">
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="Controller.ControllerGUI"
+      spacing="15"
+      style="-fx-background-color: #f5f5f5; -fx-padding: 20;">
+
+    <!-- HEADER SECTION -->
+    <VBox spacing="5">
+        <Label text="Vehicle Controller Dashboard" textFill="#1976d2">
+            <font><Font name="System Bold" size="20.0" /></font>
+        </Label>
+        <Label fx:id="feedbackLabel" text="Ready - Awaiting Input..." textFill="#388e3c">
             <font><Font name="System Bold" size="14.0" /></font>
         </Label>
-        <Label fx:id="feedbackLabel" layoutX="35.0" layoutY="50.0" text="Awaiting Input..." textFill="#035d88">
-            <font><Font name="System Bold" size="18.0" /></font>
-        </Label>
-        <Separator layoutX="35.0" layoutY="80.0" prefWidth="300.0" />
-        <Label layoutX="430.0" layoutY="90.0" text="Speed">
-            <font><Font name="System Bold" size="12.0" /></font>
-        </Label>
+        <Separator prefWidth="560.0" />
+    </VBox>
 
-        <Slider fx:id="speedSlider" blockIncrement="50.0" layoutX="430.0" layoutY="115.0" majorTickUnit="200.0" max="1000.0" minorTickCount="3" orientation="VERTICAL" prefHeight="200.0" showTickLabels="true" showTickMarks="true" snapToTicks="true" />
+    <!-- MAIN CONTROLS SECTION -->
+    <HBox spacing="20" alignment="TOP_LEFT">
 
-        <Button fx:id="updateSpeed" layoutX="485.0" layoutY="188.0" mnemonicParsing="false" onAction="#handleUpdateSpeed" prefHeight="40.0" prefWidth="60.0" text="GO" textAlignment="CENTER">
+        <!-- LEFT PANEL: Lane & Lights Controls -->
+        <VBox spacing="15" prefWidth="280">
+
+            <!-- Lane Change Controls -->
+            <VBox spacing="8" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 2);">
+                <Label text="Lane Change" textFill="#424242">
+                    <font><Font name="System Bold" size="13.0" /></font>
+                </Label>
+                <HBox spacing="15" alignment="CENTER">
+                    <Button fx:id="leftButton"
+                            onAction="#handleLaneLeft"
+                            prefHeight="50.0"
+                            prefWidth="100.0"
+                            text="◀ LEFT"
+                            style="-fx-background-color: #42a5f5; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;">
+                    </Button>
+                    <Button fx:id="rightButton"
+                            onAction="#handleLaneRight"
+                            prefHeight="50.0"
+                            prefWidth="100.0"
+                            text="RIGHT ▶"
+                            style="-fx-background-color: #42a5f5; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;">
+                    </Button>
+                </HBox>
+            </VBox>
+
+            <!-- Lights Controls -->
+            <VBox spacing="8" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 2);">
+                <Label text="Lights Control" textFill="#424242">
+                    <font><Font name="System Bold" size="13.0" /></font>
+                </Label>
+                <HBox spacing="8" alignment="CENTER">
+                    <Button onAction="#handleLightsOff"
+                            prefWidth="60.0"
+                            text="OFF"
+                            style="-fx-background-color: #ef5350; -fx-text-fill: white; -fx-font-size: 11; -fx-font-weight: bold; -fx-background-radius: 5;">
+                    </Button>
+                    <Button onAction="#handleLightsSteady"
+                            prefWidth="60.0"
+                            text="STEADY"
+                            style="-fx-background-color: #66bb6a; -fx-text-fill: white; -fx-font-size: 11; -fx-font-weight: bold; -fx-background-radius: 5;">
+                    </Button>
+                    <Button onAction="#handleLightsPolice"
+                            prefWidth="60.0"
+                            text="POLICE"
+                            style="-fx-background-color: #5c6bc0; -fx-text-fill: white; -fx-font-size: 11; -fx-font-weight: bold; -fx-background-radius: 5;">
+                    </Button>
+                    <Button onAction="#handleLightsPulse"
+                            prefWidth="60.0"
+                            text="PULSE"
+                            style="-fx-background-color: #ffa726; -fx-text-fill: white; -fx-font-size: 11; -fx-font-weight: bold; -fx-background-radius: 5;">
+                    </Button>
+                </HBox>
+            </VBox>
+
+        </VBox>
+
+        <!-- RIGHT PANEL: Speed Controls -->
+        <VBox spacing="10" alignment="TOP_CENTER" prefWidth="260" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 2);">
+            <Label text="Speed Control" textFill="#424242">
+                <font><Font name="System Bold" size="13.0" /></font>
+            </Label>
+
+            <HBox spacing="15" alignment="CENTER">
+                <Slider fx:id="speedSlider"
+                        blockIncrement="50.0"
+                        majorTickUnit="200.0"
+                        max="1000.0"
+                        minorTickCount="3"
+                        orientation="VERTICAL"
+                        prefHeight="180.0"
+                        showTickLabels="true"
+                        showTickMarks="true"
+                        snapToTicks="true"
+                        style="-fx-background-color: transparent;" />
+
+                <VBox spacing="10" alignment="CENTER">
+                    <Button fx:id="updateSpeed"
+                            onAction="#handleUpdateSpeed"
+                            prefHeight="45.0"
+                            prefWidth="80.0"
+                            text="SET"
+                            style="-fx-background-color: #66bb6a; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 16; -fx-background-radius: 8; -fx-cursor: hand;">
+                    </Button>
+
+                    <ToggleButton fx:id="sportModeToggle"
+                                  onAction="#handleSportMode"
+                                  text="🏁 Sport Mode"
+                                  prefWidth="100.0"
+                                  style="-fx-font-weight: bold; -fx-background-radius: 5;">
+                    </ToggleButton>
+                </VBox>
+            </HBox>
+        </VBox>
+
+    </HBox>
+
+    <!-- DASHBOARD SECTION -->
+    <VBox spacing="10" style="-fx-background-color: white; -fx-padding: 15; -fx-background-radius: 8; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 10, 0, 0, 2);">
+        <Label text="Live Vehicle Dashboard" textFill="#424242">
             <font><Font name="System Bold" size="14.0" /></font>
-        </Button>
-
-        <ToggleButton fx:id="sportModeToggle" layoutX="485.0" layoutY="250.0" mnemonicParsing="false" onAction="#handleSportMode" text="Sport Mode" />
-
-
-        <Label layoutX="61.0" layoutY="140.0" text="Lane Change">
-            <font><Font name="System Bold" size="12.0" /></font>
         </Label>
 
-        <Button fx:id="leftButton" layoutX="50.0" layoutY="170.0" mnemonicParsing="false" onAction="#handleLaneLeft" prefHeight="60.0" prefWidth="60.0" style="-fx-shape: &quot;M 20 0 L 0 10 L 20 20 Z&quot;; -fx-background-color: #e0e0e0; -fx-cursor: hand;" />
+        <!-- Car Visualization Area -->
+        <StackPane fx:id="carPane"
+                   prefHeight="120.0"
+                   prefWidth="560.0"
+                   style="-fx-background-color: linear-gradient(to bottom, #e3f2fd 0%, #bbdefb 100%); -fx-border-color: #1976d2; -fx-border-width: 2; -fx-border-radius: 8; -fx-background-radius: 8;">
+            <Rectangle fx:id="carSprite"
+                       width="50"
+                       height="25"
+                       fill="#1565c0"
+                       arcWidth="10"
+                       arcHeight="10"
+                       style="-fx-stroke: #0d47a1; -fx-stroke-width: 2;" />
+        </StackPane>
 
-        <Button fx:id="rightButton" layoutX="130.0" layoutY="170.0" mnemonicParsing="false" onAction="#handleLaneRight" prefHeight="60.0" prefWidth="60.0" style="-fx-shape: &quot;M 0 0 L 20 10 L 0 20 Z&quot;; -fx-background-color: #e0e0e0; -fx-cursor: hand;" />
+        <!-- Status Labels -->
+        <HBox spacing="30" alignment="CENTER" style="-fx-padding: 10 0 0 0;">
+            <VBox spacing="5" alignment="CENTER_LEFT">
+                <Label fx:id="speedLabel" text="Speed: 0" textFill="#1976d2">
+                    <font><Font name="System Bold" size="13.0"/></font>
+                </Label>
+                <Label fx:id="steeringLabel" text="Steering: 0.00" textFill="#1976d2">
+                    <font><Font name="System Bold" size="13.0"/></font>
+                </Label>
+            </VBox>
 
+            <VBox spacing="5" alignment="CENTER_LEFT">
+                <Label fx:id="emergencyLabel" text="Emergency: OFF" textFill="#4caf50">
+                    <font><Font name="System Bold" size="13.0"/></font>
+                </Label>
+                <Label fx:id="mineLabel" text="Mine: NONE" textFill="#616161">
+                    <font><Font name="System Bold" size="13.0"/></font>
+                </Label>
+            </VBox>
+        </HBox>
+    </VBox>
 
-        <Separator layoutX="40.0" layoutY="290.0" prefWidth="300.0" />
-        <Label layoutX="40.0" layoutY="300.0" text="Lights (Presets)">
-            <font><Font name="System Bold" size="12.0" /></font>
-        </Label>
-
-        <Button layoutX="40.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsOff" prefWidth="70.0" style="-fx-background-color: #ffcccc;" text="Off" />
-        <Button layoutX="120.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsSteady" prefWidth="70.0" text="Steady" />
-        <Button layoutX="200.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsPolice" prefWidth="70.0" style="-fx-background-color: #ccccff;" text="Police" />
-        <Button layoutX="280.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsPulse" prefWidth="70.0" text="Pulse" />
-
-    </children>
-</Pane>
+</VBox>

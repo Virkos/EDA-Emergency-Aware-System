@@ -3,7 +3,7 @@ package Controller;
 import net.java.games.input.Component;
 import net.java.games.input.Controller;
 import net.java.games.input.ControllerEnvironment;
-import RemoteControl.RemoteControl;
+import Controller.RemoteControl;
 import utils.MqttCustomClient;
 
 import java.io.InputStream;
