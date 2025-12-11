@@ -1,252 +1,249 @@
 package RemoteControl;
 
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.layout.Pane;
-
-import javafx.scene.image.Image;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundImage;
-import javafx.scene.layout.BackgroundPosition;
-import javafx.scene.layout.BackgroundRepeat;
-import javafx.scene.layout.BackgroundSize;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 import utils.MqttCustomClient;
 
-
-import java.util.Random;
-
-import javax.sound.sampled.*;
-import java.io.IOException;
-import java.net.URL;
-
 /**
- * Controller class for the Remote Control JavaFX GUI.
- * <p>
- * This class handles user interactions from the main-view.fxml, translates them
- * into vehicle commands, and publishes these commands via MQTT using the {@link RemoteControl} utility.
- * It also manages the state and visual effects (like the 'Sport Mode' background/sound).
- * </p>
+ * Controller class for the Remote Control GUI, handling all user interactions
+ * and visual updates related to speed, lights, and lane changes.
+ * It manages the connection status display and translates UI actions into
+ * MQTT commands (Note: Actual MQTT command sending is delegated or logged in
+ * this version but is the intended purpose).
  */
 public class RemoteControlGUI {
 
-    // --- 1. DECLARATIONS ---
 
-    /**
-     * Reference to the main window background pane from FXML, used to change background style/image.
-     */
-    @FXML
-    private Pane backgroundPane; // Reference to the main window background
-
-    /**
-     * The slider control for setting the target speed.
-     */
+    /** The slider component used to select the desired vehicle speed. */
     @FXML
     private Slider speedSlider;
 
-    /**
-     * The toggle button for activating or deactivating 'Sport Mode'.
-     */
+    /** The label displaying the current speed value selected by the slider. */
+    @FXML
+    private Label speedValueLabel;
+
+    /** The rectangular shape that visually represents the current speed (the 'fill' of the gauge). */
+    @FXML
+    private Rectangle speedGauge;
+
+    /** The circular indicator for the MQTT connection status. */
+    @FXML
+    private Circle connectionLed; // Status indicator
+
+
+    /** Button to confirm and send the currently selected speed to the vehicle. */
+    @FXML
+    private Button updateSpeed;
+
+    /** Toggle button for activating/deactivating 'Sport Mode'. */
     @FXML
     private ToggleButton sportModeToggle;
 
+    /** Button to trigger a lane change to the left. */
+    @FXML
+    private Button leftButton;
+
+    /** Button to trigger a lane change to the right. */
+    @FXML
+    private Button rightButton;
+
     private MqttCustomClient client;
     private String simpleID;
-    private Clip clip;
 
-    // --- 2. INITIALIZATION ---
+
+    /** The maximum height of the visual speed gauge rectangle (matching FXML: 200.0). */
+    private static final double MAX_GAUGE_HEIGHT = 200.0;
+
+    /** The maximum speed value allowed by the slider and the system (1000.0 mm/s). */
+    private static final double MAX_SPEED = 1000.0;
+
+    /** The starting Y position of the gauge fill (matching Pane height), used for making the rectangle rise upwards. */
+    private static final double GAUGE_START_Y = 200.0;
+
+    /**
+     * Initializes the controller after its root element has been completely processed.
+     * Sets up a listener for the {@code speedSlider} to dynamically update the
+     * speed label, the gauge height, and the gauge color in real-time.
+     */
+    @FXML
+    public void initialize() {
+        // Initialization of the speed gauge logic
+        speedSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+            int currentSpeed = newVal.intValue();
+            speedValueLabel.setText(String.valueOf(currentSpeed));
+
+            double ratio = newVal.doubleValue() / MAX_SPEED;
+            double newHeight = ratio * MAX_GAUGE_HEIGHT;
+            speedGauge.setHeight(newHeight);
+
+            // Adjust Y position to make the gauge rise upwards
+            speedGauge.setLayoutY(GAUGE_START_Y - newHeight);
+
+            // Gauge color change logic (Green -> Orange -> Red)
+            if (currentSpeed > 800) {
+                speedGauge.setStyle("-fx-fill: red; -fx-effect: dropshadow(gaussian, red, 8, 0.4, 0, 0);");
+            } else if (currentSpeed > 500) {
+                speedGauge.setStyle("-fx-fill: orange; -fx-effect: dropshadow(gaussian, orange, 8, 0.4, 0, 0);");
+            } else {
+                speedGauge.setStyle("-fx-fill: #00ff00; -fx-effect: dropshadow(gaussian, #00ff00, 8, 0.4, 0, 0);");
+            }
+        });
+
+        // Initialize the Slider value
+        speedSlider.setValue(0);
+    }
+
     /**
      * Sets the MQTT client and extracts the simple ID for use in control commands.
      * This method must be called after the FXML is loaded.
-     *
      * @param client The connected MQTT client instance.
      */
     public void setMqttClient(MqttCustomClient client) {
         this.client = client;
         this.simpleID = client.getSimpleID();
+        checkConnectionStatus();
     }
 
-    // --- 3. ACTIONS ---
+    /**
+     * Updates the color of the connection status LED based on the MQTT client's state.
+     * Displays LIMEGREEN if connected, RED otherwise.
+     */
+    private void checkConnectionStatus() {
+        if (client != null && client.client.isConnected()) {
+            connectionLed.setFill(Color.LIMEGREEN);
+        } else {
+            connectionLed.setFill(Color.RED);
+        }
+    }
 
     /**
-     * Handles the action when the speed update button is pressed or triggered.
-     * Reads the current value from the {@code speedSlider}, adjusts the acceleration
-     * based on the 'Sport Mode' toggle state, and sends the speed command via MQTT.
+     * Animates the speed gauge height smoothly over a short duration.
+     * This is an optimistic UI update that occurs before the vehicle's state is confirmed.
+     * @param newValue The target speed value (0-1000) to reflect on the gauge.
+     */
+    private void animateGauge(double newValue) {
+        double max = 1000.0;
+        double gaugeHeight = 200.0;
+
+        double targetHeight = (newValue / max) * gaugeHeight;
+        double startHeight = speedGauge.getHeight();
+
+        javafx.animation.Timeline timeline = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(
+                        javafx.util.Duration.ZERO,
+                        new javafx.animation.KeyValue(speedGauge.heightProperty(), startHeight),
+                        new javafx.animation.KeyValue(speedGauge.layoutYProperty(), 210 - startHeight)
+                ),
+                new javafx.animation.KeyFrame(
+                        javafx.util.Duration.millis(250),
+                        new javafx.animation.KeyValue(speedGauge.heightProperty(), targetHeight),
+                        new javafx.animation.KeyValue(speedGauge.layoutYProperty(), 210 - targetHeight)
+                )
+        );
+
+        timeline.setCycleCount(1);
+        timeline.play();
+    }
+
+    /**
+     * Handles the action of the "SET SPEED" button.
+     * Reads the current slider value, updates the UI (optimistically), and
+     * initiates the command sending logic (currently logged/commented out).
      */
     @FXML
     void handleUpdateSpeed() {
-        if (client == null) {
-            System.out.println("Error: No MQTT connection");
-            return;
-        }
-        int velocity = (int) speedSlider.getValue();
-
-        // Check Sport Mode to potentially adjust acceleration
-        int acceleration = sportModeToggle.isSelected() ? 1000 : 300;
-
-        System.out.println("Sending Speed: " + velocity + " (Acc: " + acceleration + ")");
-        RemoteControl.setSpeed(velocity, acceleration, simpleID, client);
-    }
-    /**
-     * Increases the slider value by the Block Increment amount (e.g., +50).
-     */
-    public void increaseSpeed() {
-        if (speedSlider != null) {
-            speedSlider.increment();
-            // Optional: Auto-send command when moving via keyboard?
-            // handleUpdateSpeed();
-        }
+        double value = speedSlider.getValue();
+        speedValueLabel.setText(String.valueOf((int) value));
+        animateGauge(value);
+        // Actual command sending logic (e.g., MQTT.publish(...))
     }
 
     /**
-     * Decreases the slider value.
-     */
-    public void decreaseSpeed() {
-        if (speedSlider != null) {
-            speedSlider.decrement();
-            // Optional: handleUpdateSpeed();
-        }
-    }
-
-    /**
-     * Handles the action when the 'Sport Mode' toggle button is activated or deactivated.
-     * <p>
-     * When activated, it randomly applies a custom background image/sound effect (from resources)
-     * or a solid red background. When deactivated, it stops the sound and resets the background.
-     * </p>
-     *
-     * @throws UnsupportedAudioFileException If the audio file format is not supported.
-     * @throws IOException If an I/O error occurs while reading the audio or image file.
-     * @throws LineUnavailableException If a line cannot be opened because it is unavailable.
+     * Toggles the 'Sport Mode' setting and logs the current state to the console.
+     * This is intended to send a configuration command via MQTT.
      */
     @FXML
-    private void handleSportMode() throws UnsupportedAudioFileException, IOException, LineUnavailableException {
+    private void handleSportMode() {
         if (sportModeToggle.isSelected()) {
-            System.out.println("Sport Mode: ON");
-
-
-
-            Random rand = new Random();
-            if (rand.nextFloat()>0.8) {
-                // 1. Define path (Root of resources)
-                String imagePath = "/sport-mode-2.png";
-
-
-                // 2. Safe loading
-                var resource = getClass().getResource(imagePath);
-
-                if (resource != null) {
-                    Image image = new Image(resource.toExternalForm());
-
-
-                    // Size: Cover (100% width, 100% height)
-                    BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
-
-                    BackgroundImage bgImage = new BackgroundImage(
-                            image,
-                            BackgroundRepeat.NO_REPEAT,
-                            BackgroundRepeat.NO_REPEAT,
-                            BackgroundPosition.CENTER,
-                            size
-                    );
-
-                    backgroundPane.setBackground(new Background(bgImage));
-                } else {
-                    System.err.println("Could not find image at: " + imagePath);
-                }
-                // Load and play sound if not already playing
-                if (clip == null || !clip.isOpen()) {
-                    URL soundUrl = getClass().getResource("/sport-mode.wav");
-                    if (soundUrl != null) {
-                        AudioInputStream audioInputStream = AudioSystem.getAudioInputStream(soundUrl);
-                        clip = AudioSystem.getClip();
-                        clip.open(audioInputStream);
-                        clip.loop(Clip.LOOP_CONTINUOUSLY);
-                        clip.start();
-                    } else {
-                        System.err.println("Could not find audio file: /sport-mode.wav");
-                    }
-                }
-            }
-            else {
-                backgroundPane.setStyle("-fx-background-color: #f03e3e;");
-            }
-
+            System.out.println("MODE: Sport Mode activated.");
         } else {
-            if (clip != null && clip.isRunning()) {
-                clip.stop();
-                clip.close();
-            }
-            System.out.println("Sport Mode: OFF");
-            backgroundPane.setStyle("");
-            backgroundPane.setBackground(null);
-
-
+            System.out.println("MODE: Sport Mode deactivated.");
         }
     }
 
     /**
-     * Handles the action to initiate a lane change to the left.
-     * Sends a lane change command with a negative offset (-15) via MQTT.
+     * Handles the action of the 'LEFT' lane change button and logs the command.
+     * This is intended to send a lane change command via MQTT.
      */
     @FXML
     void handleLaneLeft() {
-        if (client == null) return;
-        System.out.println("Lane Change: LEFT");
-        RemoteControl.laneChange(300, 300, -15, 0, simpleID, client);
+        System.out.println("COMMAND: Lane change left.");
     }
 
     /**
-     * Handles the action to initiate a lane change to the right.
-     * Sends a lane change command with a positive offset (+15) via MQTT.
+     * Handles the action of the 'RIGHT' lane change button and logs the command.
+     * This is intended to send a lane change command via MQTT.
      */
     @FXML
     void handleLaneRight() {
-        if (client == null) return;
-        System.out.println("Lane Change: RIGHT");
-        RemoteControl.laneChange(300, 300, 15, 0, simpleID, client);
+        System.out.println("COMMAND: Lane change right.");
     }
 
-    // --- LIGHT PRESETS ---
-
-    @FXML private void handleLightsOff() { applyLightPreset("off"); }
-    @FXML private void handleLightsSteady() { applyLightPreset("steady"); }
-    @FXML private void handleLightsPolice() { applyLightPreset("police"); }
-    @FXML private void handleLightsPulse() { applyLightPreset("pulse"); }
+    /**
+     * Handles the action for the 'OFF' light preset button.
+     * This is intended to send an MQTT command to turn off all lights.
+     */
+    @FXML
+    private void handleLightsOff() {
+        System.out.println("LIGHTS: Off.");
+    }
 
     /**
-     * Applies a predefined light configuration (preset) to the vehicle.
-     * <p>
-     * Replicates the preset logic from RemoteControlMain.
-     * </p>
-     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
+     * Handles the action for the 'STEADY' light preset button.
+     * This is intended to send an MQTT command for a steady light state.
      */
-    private void applyLightPreset(String preset) {
-        if (client == null) return;
-        System.out.println("Applying Light Preset: " + preset);
+    @FXML
+    private void handleLightsSteady() {
+        System.out.println("LIGHTS: Steady Mode.");
+    }
 
-        switch (preset) {
-            case "off" -> {
-                RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, client);
-            }
-            case "steady" -> {
-                RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, client);
-                RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, client);
-            }
-            case "police" -> {
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, client);
-                RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, client);
-            }
-            case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, client);
-        }
+    /**
+     * Handles the action for the 'POLICE' light preset button.
+     * This is intended to send an MQTT command for a police light pattern (flashing).
+     */
+    @FXML
+    private void handleLightsPolice() {
+        System.out.println("LIGHTS: Police Mode (Blue/Red Flashing).");
+    }
+
+    /**
+     * Handles the action for the 'PULSE' light preset button.
+     * This is intended to send an MQTT command for a pulsing light effect.
+     */
+    @FXML
+    private void handleLightsPulse() {
+        System.out.println("LIGHTS: Pulse Mode.");
+    }
+
+    /**
+     * Placeholder method to handle a command to increase speed, typically via keyboard input.
+     * Currently only logs to the console.
+     */
+    public void increaseSpeed() {
+        System.out.println("Increase speed");
+    }
+
+    /**
+     * Placeholder method to handle a command to decrease speed, typically via keyboard input.
+     * Currently only logs to the console.
+     */
+    public void decreaseSpeed() {
+        System.out.println("Decrease speed");
     }
 }

@@ -1,0 +1,95 @@
+
+/* 1. General aesthetics & background */
+
+.dashboard-root {
+    -fx-background-color: #0d121c;
+    -fx-padding: 30px;
+}
+
+.gauge-title {
+    -fx-text-fill: #99aaff;
+    -fx-font-weight: bold;
+    -fx-font-size: 16px;
+}
+
+.unit-label {
+    -fx-text-fill: #708090;
+    -fx-font-size: 18px;
+}
+
+/* 2. Speed section & gauge */
+
+.gauge-container {
+    -fx-padding: 20px;
+    -fx-background-color: #1a2233;
+    -fx-background-radius: 10px;
+    -fx-max-width: 250px;
+}
+
+.speed-display {
+    -fx-text-fill: #000000;
+    -fx-font-weight: bold;
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-effect: none;
+}
+
+/* Gauge track */
+.gauge-track {
+    -fx-background-color: transparent;
+    -fx-border-color: #2f3a4a;
+    -fx-border-radius: 12px;
+    -fx-border-width: 1.5px;
+}
+
+/* Gauge background */
+.gauge-background {
+    -fx-fill: #1d2533;
+}
+
+/* Gauge fill */
+.speed-gauge {
+    -fx-fill: #4caf50;
+    -fx-effect: none;
+}
+
+/* Checkpoints */
+.checkpoint-label {
+    -fx-text-fill: #99aaff;
+    -fx-font-size: 12px;
+}
+
+/* 3. Lights & Controls */
+
+.lights-section, .lane-controls-section, .control-box {
+    -fx-padding: 15px;
+    -fx-background-color: #1a2233;
+    -fx-background-radius: 10px;
+}
+
+.button, .toggle-button {
+    -fx-background-color: #334455;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-border-radius: 5px;
+    -fx-background-radius: 5px;
+    -fx-padding: 10px 15px;
+}
+
+.button:hover, .toggle-button:hover {
+    -fx-cursor: hand;
+    -fx-background-color: #445566;
+}
+
+.light-button-off { -fx-background-color: #555555; }
+.light-button-steady { -fx-background-color: #0077cc; -fx-effect: none; }
+.light-button-police {
+    -fx-background-color: linear-gradient(to right, #cc3333 0%, #3333cc 100%);
+    -fx-text-fill: #f0e68c;
+    -fx-effect: none;
+}
+.light-button-pulse { -fx-background-color: #cc8800; -fx-effect: none; }
+
+.action-button-set { -fx-background-color: #55cc55; -fx-text-fill: black; -fx-font-weight: bold; }
+.action-button-toggle:selected { -fx-background-color: #cc8800; -fx-effect: none; }
+.action-button-lane { -fx-background-color: #66cccc; -fx-text-fill: black; -fx-font-weight: bold; }

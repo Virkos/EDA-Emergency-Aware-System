@@ -1,47 +1,103 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Rectangle?>
+<?import javafx.scene.shape.Circle?>
 <?import javafx.scene.text.Font?>
 
-<Pane fx:id="backgroundPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="RemoteControl.RemoteControlGUI">
-    <children>
+<VBox fx:id="rootVBox" alignment="TOP_CENTER" prefHeight="650.0" prefWidth="800.0" spacing="30.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="RemoteControl.RemoteControlGUI"
+      stylesheets="@stylegui.css" styleClass="dashboard-root">
 
-        <Label layoutX="430.0" layoutY="90.0" text="Speed">
-            <font><Font name="System Bold" size="12.0" /></font>
-        </Label>
-
-        <Slider fx:id="speedSlider" blockIncrement="50.0" layoutX="430.0" layoutY="115.0" majorTickUnit="200.0" max="1000.0" minorTickCount="3" orientation="VERTICAL" prefHeight="200.0" showTickLabels="true" showTickMarks="true" snapToTicks="true" />
-
-        <Button fx:id="updateSpeed" layoutX="485.0" layoutY="188.0" mnemonicParsing="false" onAction="#handleUpdateSpeed" prefHeight="40.0" prefWidth="60.0" text="GO" textAlignment="CENTER">
+    <!-- Header -->
+    <HBox alignment="CENTER_LEFT" prefHeight="40.0" prefWidth="740.0" spacing="20.0" styleClass="header-box">
+        <Circle fx:id="connectionLed" radius="8.0" styleClass="connection-led" />
+        <Label text="SYSTEM STATUS" styleClass="status-label">
             <font><Font name="System Bold" size="14.0" /></font>
-        </Button>
-
-        <ToggleButton fx:id="sportModeToggle" layoutX="485.0" layoutY="250.0" mnemonicParsing="false" onAction="#handleSportMode" text="Sport Mode" />
-
-
-        <Label layoutX="61.0" layoutY="140.0" text="Lane Change">
-            <font><Font name="System Bold" size="12.0" /></font>
         </Label>
+    </HBox>
 
-        <Button fx:id="leftButton" layoutX="50.0" layoutY="170.0" mnemonicParsing="false" onAction="#handleLaneLeft" prefHeight="60.0" prefWidth="60.0" style="-fx-shape: &quot;M 20 0 L 0 10 L 20 20 Z&quot;; -fx-background-color: #e0e0e0; -fx-cursor: hand;" />
+    <!-- Main section: 3 columns centered -->
+    <HBox alignment="CENTER" spacing="30.0">
 
-        <Button fx:id="rightButton" layoutX="130.0" layoutY="170.0" mnemonicParsing="false" onAction="#handleLaneRight" prefHeight="60.0" prefWidth="60.0" style="-fx-shape: &quot;M 0 0 L 20 10 L 0 20 Z&quot;; -fx-background-color: #e0e0e0; -fx-cursor: hand;" />
+        <!-- Column 1: Speed display -->
+        <VBox alignment="CENTER" spacing="10.0" styleClass="gauge-container">
+            <Label text="MAX SPEED: 1000" styleClass="gauge-title" />
 
+            <Label fx:id="speedValueLabel" text="0" styleClass="speed-display">
+                <font><Font name="System Bold" size="72.0" /></font>
+            </Label>
+            <Label text="MM/S" styleClass="unit-label" />
+        </VBox>
 
-        <Separator layoutX="40.0" layoutY="290.0" prefWidth="300.0" />
-        <Label layoutX="40.0" layoutY="300.0" text="Lights (Presets)">
-            <font><Font name="System Bold" size="12.0" /></font>
-        </Label>
+        <!-- Column 2: Vertical gauge -->
+        <VBox alignment="CENTER" spacing="10.0" styleClass="gauge-container">
+            <Label text="SPEED GAUGE" styleClass="gauge-title" />
 
-        <Button layoutX="40.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsOff" prefWidth="70.0" style="-fx-background-color: #ffcccc;" text="Off" />
-        <Button layoutX="120.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsSteady" prefWidth="70.0" text="Steady" />
-        <Button layoutX="200.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsPolice" prefWidth="70.0" style="-fx-background-color: #ccccff;" text="Police" />
-        <Button layoutX="280.0" layoutY="330.0" mnemonicParsing="false" onAction="#handleLightsPulse" prefWidth="70.0" text="Pulse" />
+            <Pane prefHeight="220.0" prefWidth="80.0" styleClass="gauge-track">
 
-    </children>
-</Pane>
+                <!-- Track background -->
+                <Rectangle fx:id="gaugeBackground"
+                           width="50.0"
+                           height="200.0"
+                           layoutX="15.0"
+                           layoutY="10.0"
+                           arcWidth="12"
+                           arcHeight="12"
+                           styleClass="gauge-background" />
+
+                <!-- Gauge fill -->
+                <Rectangle fx:id="speedGauge"
+                           width="50.0"
+                           height="0.0"
+                           layoutX="15.0"
+                           layoutY="210.0"
+                           arcWidth="12"
+                           arcHeight="12"
+                           styleClass="speed-gauge" />
+
+                <!-- Checkpoint labels -->
+                <Label text="250"  layoutX="70.0" layoutY="155.0" styleClass="checkpoint-label" />
+                <Label text="500"  layoutX="70.0" layoutY="110.0" styleClass="checkpoint-label" />
+                <Label text="750"  layoutX="70.0" layoutY="65.0" styleClass="checkpoint-label" />
+                <Label text="1000" layoutX="70.0" layoutY="20.0" styleClass="checkpoint-label" />
+
+            </Pane>
+        </VBox>
+
+        <!-- Column 3: Speed controls -->
+        <VBox alignment="CENTER" spacing="15.0" styleClass="control-box">
+            <Label text="Speed Adjustment" styleClass="gauge-title" />
+
+            <Slider fx:id="speedSlider" blockIncrement="50.0" max="1000.0" orientation="VERTICAL" prefHeight="200.0" showTickLabels="false" showTickMarks="false" snapToTicks="true" />
+
+            <Button fx:id="updateSpeed" onAction="#handleUpdateSpeed" text="SET SPEED" styleClass="action-button-set" prefWidth="120.0" />
+            <ToggleButton fx:id="sportModeToggle" onAction="#handleSportMode" text="SPORT MODE" prefWidth="120.0" styleClass="action-button-toggle" />
+        </VBox>
+
+    </HBox>
+
+    <!-- Lights section -->
+    <VBox alignment="CENTER" spacing="15.0" prefWidth="600.0" styleClass="lights-section">
+        <Label text="LIGHT PRESETS" styleClass="gauge-title" />
+        <HBox alignment="CENTER" spacing="20.0">
+            <Button onAction="#handleLightsOff" text="OFF" styleClass="light-button-off" prefWidth="120.0" />
+            <Button onAction="#handleLightsSteady" text="STEADY" styleClass="light-button-steady" prefWidth="120.0" />
+            <Button onAction="#handleLightsPolice" text="POLICE" styleClass="light-button-police" prefWidth="120.0" />
+            <Button onAction="#handleLightsPulse" text="PULSE" styleClass="light-button-pulse" prefWidth="120.0" />
+        </HBox>
+    </VBox>
+
+    <!-- Lane controls -->
+    <HBox alignment="CENTER" spacing="80.0" styleClass="lane-controls-section">
+        <Label text="LANE CHANGE" styleClass="gauge-title" />
+        <Button fx:id="leftButton" onAction="#handleLaneLeft" text="&lt; LEFT" styleClass="action-button-lane" prefWidth="100.0" />
+        <Button fx:id="rightButton" onAction="#handleLaneRight" text="RIGHT &gt;" styleClass="action-button-lane" prefWidth="100.0" />
+    </HBox>
+
+</VBox>
