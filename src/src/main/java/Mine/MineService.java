@@ -27,6 +27,7 @@ public class MineService implements MqttCallback {
 
     // Use a Thread-Safe Set
     private final Set<Integer> mineSet = ConcurrentHashMap.newKeySet();
+    private final Map<Integer, String> mineSafetyMap = new ConcurrentHashMap<>();
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final MqttCustomClient client;
@@ -113,16 +114,21 @@ public class MineService implements MqttCallback {
     }
 
     private void placeMine(String targetGroupName) {
-
-        // Find the context that matches this group name
         VehicleContext targetVehicle = trackMap.values().stream()
                 .filter(ctx -> ctx.groupName.equals(targetGroupName))
                 .findFirst()
                 .orElse(null);
 
         if (targetVehicle != null && targetVehicle.lastPosition > 0) {
-            mineSet.add(targetVehicle.lastPosition);
-            System.out.println(">>> MINE PLACED! " + targetGroupName + " at position " + targetVehicle.lastPosition);
+            int pos = targetVehicle.lastPosition;
+
+            mineSet.add(pos);
+
+            // NEW: Mark this position as safe for this specific group.
+            // They won't trigger the mine until they leave this spot.
+            mineSafetyMap.put(pos, targetGroupName);
+
+            System.out.println(">>> MINE PLACED! " + targetGroupName + " at position " + pos);
         } else {
             System.err.println(">>> Cannot place mine: Group " + targetGroupName + " not found or position unknown.");
         }
@@ -132,19 +138,37 @@ public class MineService implements MqttCallback {
         TrackMessage[] messages = mapper.readValue(mqttMessage.getPayload(), TrackMessage[].class);
 
         if (messages.length > 0) {
-            int trackId = messages[0].value().trackId();
+            int currentTrackId = messages[0].value().trackId();
+            int previousTrackId = ctx.lastPosition;
 
-            // Update the position inside the context object
-            ctx.lastPosition = trackId;
+            // Update the position state
+            ctx.lastPosition = currentTrackId;
 
-            // Check for mines
-            if (mineSet.contains(trackId)) {
-                System.out.println("BOOM! " + ctx.groupName + " (" + ctx.vehicleId + ") hit a mine at " + trackId);
+            // --- 1. Safety Revocation Logic ---
+            // If the vehicle has moved to a DIFFERENT piece, remove any safety immunity
+            // it had on the PREVIOUS piece. The mine is now "armed" for them if they return.
+            if (previousTrackId != currentTrackId) {
+                // Only remove if it was THIS group that was safe there
+                if (ctx.groupName.equals(mineSafetyMap.get(previousTrackId))) {
+                    mineSafetyMap.remove(previousTrackId);
+                    // System.out.println("Mine at " + previousTrackId + " is now ARMED for " + ctx.groupName);
+                }
+            }
 
-                // Pass the groupName directly from the context
-                triggerEmergency(ctx.groupName);
+            // --- 2. Collision Check ---
+            if (mineSet.contains(currentTrackId)) {
 
-                mineSet.remove(trackId);
+                // Check if this vehicle is currently safe/immune on this tile
+                String safeGroup = mineSafetyMap.get(currentTrackId);
+
+                if (!(ctx.groupName.equals(safeGroup))) {
+                    System.out.println("BOOM! " + ctx.groupName + " (" + ctx.vehicleId + ") hit a mine at " + currentTrackId);
+                    triggerEmergency(ctx.groupName);
+
+                    // Remove mine and cleanup safety map
+                    mineSet.remove(currentTrackId);
+                    mineSafetyMap.remove(currentTrackId);
+                }
             }
         }
     }
