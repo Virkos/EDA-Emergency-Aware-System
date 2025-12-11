@@ -1,5 +1,7 @@
-package Controller.GUI;
+package Controller;
 
+import Controller.ControllerListener;
+import Controller.ControllerService;
 import javafx.animation.RotateTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
@@ -10,34 +12,53 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
-import utils.MqttCustomClient;
 
-public class ControllerGUI {
+/**
+ * Controller class for the Controller JavaFX GUI.
+ * <p>
+ * This class handles the graphical representation of the vehicle's state.
+ * It receives updates via the {@link ControllerListener} interface from the {@link ControllerService},
+ * ensuring a decoupled architecture where the GUI does not directly handle MQTT callbacks.
+ * </p>
+ */
+public class ControllerGUI implements ControllerListener {
 
-    private Stage stage;
+    private final Stage stage;
     private Rectangle carSprite;
     private Label speedLabel;
     private Label steeringLabel;
     private Label emergencyLabel;
     private Label mineLabel;
+    private ControllerService service;
 
-    private MqttCustomClient client;
+    private final ControllerService controllerService;
 
+    /**
+     * Initializes the Controller GUI.
+     *
+     * @param stage The primary stage for this application.
+     */
     public ControllerGUI(Stage stage) {
         this.stage = stage;
         initUI();
-        //connectMQTT();
+        // Initialize the service and pass this GUI as the listener
+        this.controllerService = new ControllerService(this);
     }
-
+    public void setService(ControllerService service) {
+        this.service = service;
+    }
+    /**
+     * Sets up the user interface elements and layout.
+     */
     private void initUI() {
-        // Zone animation voiture
+        // Car animation zone
         carSprite = new Rectangle(40, 20, Color.DARKBLUE);
 
         StackPane carPane = new StackPane(carSprite);
         carPane.setPrefHeight(300);
         carPane.setStyle("-fx-background-color: lightgrey; -fx-border-color: black;");
 
-        // Zone info
+        // Info zone
         speedLabel = new Label("Speed: 0");
         steeringLabel = new Label("Steering: 0");
         emergencyLabel = new Label("Emergency: OFF");
@@ -54,57 +75,79 @@ public class ControllerGUI {
         stage.setScene(scene);
         stage.setTitle("Controller GUI");
         stage.show();
+
+        // Ensure service shutdown on window close
+        stage.setOnCloseRequest(event -> {
+            if (controllerService != null) {
+                controllerService.shutdown();
+            }
+            Platform.exit();
+            System.exit(0);
+        });
     }
 
-//    private void connectMQTT() {
-//        try {
-//            client = new MqttClient("tcp://localhost:1883", MqttClient.generateClientId());
-//            client.connect();
-//            client.subscribe("controller/data", (topic, msg) -> {
-//                String payload = new String(msg.getPayload());
-//                JSONObject json = new JSONObject(payload);
-//
-//                double speed = json.optDouble("speed", 0);
-//                double steering = json.optDouble("steering", 0);
-//                boolean emergency = json.optBoolean("emergency", false);
-//                boolean mine = json.optBoolean("mine", false);
-//
-//                Platform.runLater(() -> updateGUI(speed, steering, emergency, mine));
-//            });
-//        } catch (MqttException e) {
-//            e.printStackTrace();
-//        }
-//    }
+    // --- ControllerListener Implementation ---
 
-    private void updateGUI(double speed, double steering, boolean emergency, boolean mine) {
-        speedLabel.setText("Speed: " + String.format("%.1f", speed));
-        steeringLabel.setText("Steering: " + String.format("%.1f", steering));
-        emergencyLabel.setText("Emergency: " + (emergency ? "ON" : "OFF"));
-        mineLabel.setText("Mine: " + (mine ? "DROPPED" : "NONE"));
+    @Override
+    public void onSpeedChanged(int newSpeed) {
+        Platform.runLater(() -> {
+            speedLabel.setText("Speed: " + newSpeed);
+            // Simple animation for speed effect
+            TranslateTransition move = new TranslateTransition(Duration.millis(200), carSprite);
+            move.setByX(newSpeed / 100.0); // Adjust scaling as needed
+            move.play();
+        });
+    }
 
-        // Animation voiture
-        TranslateTransition move = new TranslateTransition(Duration.millis(200), carSprite);
-        move.setByX(speed); // vitesse simple
-        move.play();
+    @Override
+    public void onSteerChanged(float steer) {
+        Platform.runLater(() -> {
+            steeringLabel.setText(String.format("Steering: %.2f", steer));
+            RotateTransition rotate = new RotateTransition(Duration.millis(200), carSprite);
+            rotate.setToAngle(steer * 45); // Assuming steer is -1 to 1, max 45 degrees tilt
+            rotate.play();
+        });
+    }
 
-        RotateTransition rotate = new RotateTransition(Duration.millis(200), carSprite);
-        rotate.setToAngle(steering);
-        rotate.play();
+    @Override
+    public void onEmergencyTriggered(boolean isActive) {
+        Platform.runLater(() -> {
+            // Toggle or set emergency state visual
+            if (emergencyLabel.getText().contains("OFF")) {
+                emergencyLabel.setText("Emergency: ON");
+                carSprite.setFill(Color.RED);
+            } else {
+                emergencyLabel.setText("Emergency: OFF");
+                carSprite.setFill(Color.DARKBLUE);
+            }
+        });
+    }
 
-        if (emergency) {
-            carSprite.setFill(Color.RED);
-        } else {
-            carSprite.setFill(Color.DARKBLUE);
-        }
+    @Override
+    public void onMineDropped() {
+        Platform.runLater(() -> {
+            mineLabel.setText("Mine: DROPPED");
 
-        if (mine) {
-            // petite animation mine
+            // Mine animation
             Rectangle mineRect = new Rectangle(10, 10, Color.BLACK);
-            ((Pane) carSprite.getParent()).getChildren().add(mineRect);
-            TranslateTransition mineFall = new TranslateTransition(Duration.millis(500), mineRect);
-            mineFall.setByY(50);
-            mineFall.setOnFinished(e -> ((Pane) carSprite.getParent()).getChildren().remove(mineRect));
-            mineFall.play();
-        }
+            // Add mine to the parent pane of carSprite (StackPane)
+            if (carSprite.getParent() instanceof Pane parent) {
+                parent.getChildren().add(mineRect);
+                TranslateTransition mineFall = new TranslateTransition(Duration.millis(500), mineRect);
+                mineFall.setByY(50);
+                mineFall.setOnFinished(e -> parent.getChildren().remove(mineRect));
+                mineFall.play();
+            }
+
+            // Reset label after a short delay
+            new Thread(() -> {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+                Platform.runLater(() -> mineLabel.setText("Mine: NONE"));
+            }).start();
+        });
     }
 }

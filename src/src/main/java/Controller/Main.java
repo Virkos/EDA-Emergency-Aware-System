@@ -1,17 +1,20 @@
 package Controller;
 
-import Controller.GUI.ControllerGUI;
+import Controller.ControllerGUI;
 import javafx.application.Application;
 import javafx.stage.Stage;
 
 
 public class Main extends Application {
-    @Override
-    public void start(Stage primaryStage) {
-        new ControllerGUI(primaryStage);
+    public static void main(String[] args) {
     }
 
-    public static void main(String[] args) {
-        launch(args);
+    @Override
+    public void start(Stage stage) {
+
+        ControllerGUI gui         = new ControllerGUI(stage);
+        ControllerService service = new ControllerService(gui);
+
+        gui.setService(service);
     }
 }

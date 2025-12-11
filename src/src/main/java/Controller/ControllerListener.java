@@ -2,7 +2,7 @@ package Controller;
 
 public interface ControllerListener {
     void onSpeedChanged(int newSpeed);
-    void onEmergencyTriggered();
+    void onEmergencyTriggered(boolean isActive);
     void onMineDropped();
     void onSteerChanged(float steer);
 }
