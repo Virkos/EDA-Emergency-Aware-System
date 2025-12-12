@@ -131,6 +131,7 @@ public class GamepadService {
      * <p>
      * Implements robust logic to handle controller disconnection and attempts a periodic
      * reconnection if the controller is lost while the application is running.
+     * Console logging for reconnection attempts is throttled to prevent output flooding.
      * </p>
      */
     private void gamepadLoop() {
@@ -139,14 +140,26 @@ public class GamepadService {
             System.out.println(">>> [JInput] No Gamepad found. Controller support disabled. Will attempt periodic reconnection.");
         }
 
+        int reconnectMessageCounter = 0;
+        final int RECONNECT_MESSAGE_INTERVAL = 20;
+
         while (running && client.client.isConnected()) {
 
             // Robustness: Attempt to reconnect if controller is null/disconnected.
             if (controller == null) {
-                System.out.println(">>> [JInput] No Gamepad found. Trying again in 2 seconds...");
+
+
+                if (reconnectMessageCounter % RECONNECT_MESSAGE_INTERVAL == 0) {
+                    System.out.println(">>> [JInput] No Gamepad found. Trying again...");
+                }
+                reconnectMessageCounter++;
+
                 try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
                 controller = findController();
+
                 if (controller == null) continue; // Still not found, keep waiting.
+
+                reconnectMessageCounter = 0;
                 System.out.println(">>> [JInput] Gamepad Connected: " + controller.getName());
             }
 

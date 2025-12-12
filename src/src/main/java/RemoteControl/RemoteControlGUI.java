@@ -5,10 +5,19 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.image.Image;
+import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import utils.MqttCustomClient;
+
+import javax.sound.sampled.*;
+import java.io.IOException;
+import java.net.URL;
+import java.util.Random;
+
+import static RemoteControl.RemoteControl.applyLightPreset;
 
 /**
  * Controller class for the Remote Control GUI, handling all user interactions
@@ -49,12 +58,17 @@ public class RemoteControlGUI {
     @FXML
     private Button leftButton;
 
+    /** Reference to the main window background.*/
+    @FXML
+    private Pane backgroundPane;
+
     /** Button to trigger a lane change to the right. */
     @FXML
     private Button rightButton;
 
     private MqttCustomClient client;
     private String simpleID;
+    private Clip clip;
 
 
     /** The maximum height of the visual speed gauge rectangle (matching FXML: 200.0). */
@@ -158,32 +172,104 @@ public class RemoteControlGUI {
      */
     @FXML
     void handleUpdateSpeed() {
+        if (client == null) {
+            System.out.println("Error: No MQTT connection");
+            return;
+        }
         double value = speedSlider.getValue();
         speedValueLabel.setText(String.valueOf((int) value));
         animateGauge(value);
         // Actual command sending logic (e.g., MQTT.publish(...))
+
+        int velocity = (int) value;
+        int acceleration = sportModeToggle.isSelected() ? 1000 : 300;
+
+        RemoteControl.setSpeed(velocity, acceleration, simpleID, client);
     }
 
     /**
-     * Toggles the 'Sport Mode' setting and logs the current state to the console.
-     * This is intended to send a configuration command via MQTT.
+     * Handles the action when the 'Sport Mode' toggle button is activated or deactivated.
+     * **Restores original multimedia and background change logic.**
+     *
+     * @throws UnsupportedAudioFileException If the audio file format is not supported.
+     * @throws IOException If an I/O error occurs while reading the audio or image file.
+     * @throws LineUnavailableException If a line cannot be opened because it is unavailable.
      */
     @FXML
-    private void handleSportMode() {
+    private void handleSportMode() throws UnsupportedAudioFileException, IOException, LineUnavailableException {
         if (sportModeToggle.isSelected()) {
-            System.out.println("MODE: Sport Mode activated.");
+            System.out.println("Sport Mode: ON");
+
+            Random rand = new Random();
+            if (rand.nextFloat()>0.8) {
+                // 1. Define path (Root of resources)
+                String imagePath = "/sport-mode-2.png";
+
+
+                // 2. Safe loading
+                var resource = getClass().getResource(imagePath);
+
+                if (resource != null) {
+                    Image image = new Image(resource.toExternalForm());
+
+
+                    // Size: Cover (100% width, 100% height)
+                    BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
+
+                    BackgroundImage bgImage = new BackgroundImage(
+                            image,
+                            BackgroundRepeat.NO_REPEAT,
+                            BackgroundRepeat.NO_REPEAT,
+                            BackgroundPosition.CENTER,
+                            size
+                    );
+
+                    backgroundPane.setBackground(new Background(bgImage));
+                } else {
+                    System.err.println("Could not find image at: " + imagePath);
+                }
+                // Load and play sound if not already playing
+                if (clip == null || !clip.isOpen()) {
+                    URL soundUrl = getClass().getResource("/sport-mode.wav");
+                    if (soundUrl != null) {
+                        AudioInputStream audioInputStream = AudioSystem.getAudioInputStream(soundUrl);
+                        clip = AudioSystem.getClip();
+                        clip.open(audioInputStream);
+                        clip.loop(Clip.LOOP_CONTINUOUSLY);
+                        clip.start();
+                    } else {
+                        System.err.println("Could not find audio file: /sport-mode.wav");
+                    }
+                }
+            }
+            else {
+                backgroundPane.setStyle("-fx-background-color: #f03e3e;");
+            }
+
         } else {
-            System.out.println("MODE: Sport Mode deactivated.");
+            if (clip != null && clip.isRunning()) {
+                clip.stop();
+                clip.close();
+            }
+            System.out.println("Sport Mode: OFF");
+            backgroundPane.setStyle("");
+            backgroundPane.setBackground(null);
+
+
         }
     }
 
-    /**
-     * Handles the action of the 'LEFT' lane change button and logs the command.
-     * This is intended to send a lane change command via MQTT.
-     */
+
+
+
+            /**
+             * Handles the action of the 'LEFT' lane change button and logs the command.
+             * This is intended to send a lane change command via MQTT.
+             */
     @FXML
     void handleLaneLeft() {
         System.out.println("COMMAND: Lane change left.");
+        RemoteControl.laneChange(300,300,-15,0, simpleID, client);
     }
 
     /**
@@ -192,8 +278,45 @@ public class RemoteControlGUI {
      */
     @FXML
     void handleLaneRight() {
+        if (client == null) return;
         System.out.println("COMMAND: Lane change right.");
+        RemoteControl.laneChange(300,300,15,0, simpleID, client);
     }
+
+    /**
+     * Applies a predefined light configuration (preset) to the vehicle.
+     * **Restores the original switch statement logic for individual light control (non-batched).**
+     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
+     */
+    private void applyLightPreset(String preset) {
+        if (client == null) return;
+        System.out.println("COMMAND: Apply preset: " + preset);
+
+        switch (preset) {
+            case "off" -> {
+                RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, client);
+            }
+            case "steady" -> {
+                RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, client);
+                RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, client);
+            }
+            case "police" -> {
+                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
+                RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, client);
+                RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, client);
+            }
+            case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, client);
+        }
+    }
+
 
     /**
      * Handles the action for the 'OFF' light preset button.
@@ -201,7 +324,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsOff() {
-        System.out.println("LIGHTS: Off.");
+        applyLightPreset("off");
     }
 
     /**
@@ -210,7 +333,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsSteady() {
-        System.out.println("LIGHTS: Steady Mode.");
+        applyLightPreset("steady");
     }
 
     /**
@@ -219,7 +342,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsPolice() {
-        System.out.println("LIGHTS: Police Mode (Blue/Red Flashing).");
+       applyLightPreset("police");
     }
 
     /**
@@ -228,7 +351,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsPulse() {
-        System.out.println("LIGHTS: Pulse Mode.");
+       applyLightPreset("pulse");
     }
 
     /**
@@ -236,6 +359,9 @@ public class RemoteControlGUI {
      * Currently only logs to the console.
      */
     public void increaseSpeed() {
+        if (speedSlider != null) {
+            speedSlider.increment();
+        }
         System.out.println("Increase speed");
     }
 
@@ -244,6 +370,9 @@ public class RemoteControlGUI {
      * Currently only logs to the console.
      */
     public void decreaseSpeed() {
+        if (speedSlider != null) {
+            speedSlider.decrement();
+        }
         System.out.println("Decrease speed");
     }
 }
