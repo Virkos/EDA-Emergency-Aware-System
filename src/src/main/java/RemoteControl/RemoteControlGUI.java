@@ -179,7 +179,6 @@ public class RemoteControlGUI {
         double value = speedSlider.getValue();
         speedValueLabel.setText(String.valueOf((int) value));
         animateGauge(value);
-        // Actual command sending logic (e.g., MQTT.publish(...))
 
         int velocity = (int) value;
         int acceleration = sportModeToggle.isSelected() ? 1000 : 300;
@@ -283,40 +282,6 @@ public class RemoteControlGUI {
         RemoteControl.laneChange(300,300,15,0, simpleID, client);
     }
 
-    /**
-     * Applies a predefined light configuration (preset) to the vehicle.
-     * **Restores the original switch statement logic for individual light control (non-batched).**
-     * @param preset The name of the light preset ("off", "steady", "police", "pulse").
-     */
-    private void applyLightPreset(String preset) {
-        if (client == null) return;
-        System.out.println("COMMAND: Apply preset: " + preset);
-
-        switch (preset) {
-            case "off" -> {
-                RemoteControl.lightsControl("frontRed", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineBlue", "off", 0, 0, 0, simpleID, client);
-            }
-            case "steady" -> {
-                RemoteControl.lightsControl("tail", "steady", 15, 15, 0, simpleID, client);
-                RemoteControl.lightsControl("engineRed", "steady", 15, 15, 0, simpleID, client);
-            }
-            case "police" -> {
-                RemoteControl.lightsControl("frontGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("tail", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineRed", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("engineGreen", "off", 0, 0, 0, simpleID, client);
-                RemoteControl.lightsControl("frontRed", "strobe", 0, 15, 200, simpleID, client);
-                RemoteControl.lightsControl("engineBlue", "strobe", 0, 15, 200, simpleID, client);
-            }
-            case "pulse" -> RemoteControl.lightsControl("engineGreen", "fade", 0, 15, 100, simpleID, client);
-        }
-    }
-
 
     /**
      * Handles the action for the 'OFF' light preset button.
@@ -324,7 +289,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsOff() {
-        applyLightPreset("off");
+        RemoteControl.applyLightPreset("off",simpleID,client);
     }
 
     /**
@@ -333,7 +298,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsSteady() {
-        applyLightPreset("steady");
+        RemoteControl.applyLightPreset("steady",simpleID,client);
     }
 
     /**
@@ -342,7 +307,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsPolice() {
-       applyLightPreset("police");
+       RemoteControl.applyLightPreset("police",simpleID,client);
     }
 
     /**
@@ -351,7 +316,7 @@ public class RemoteControlGUI {
      */
     @FXML
     private void handleLightsPulse() {
-       applyLightPreset("pulse");
+       RemoteControl.applyLightPreset("pulse",simpleID,client);
     }
 
     /**
@@ -362,7 +327,6 @@ public class RemoteControlGUI {
         if (speedSlider != null) {
             speedSlider.increment();
         }
-        System.out.println("Increase speed");
     }
 
     /**
@@ -373,6 +337,5 @@ public class RemoteControlGUI {
         if (speedSlider != null) {
             speedSlider.decrement();
         }
-        System.out.println("Decrease speed");
     }
 }
