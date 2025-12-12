@@ -135,27 +135,31 @@ public class GamepadService {
      * </p>
      */
     private void gamepadLoop() {
-        Controller controller = findController();
+        // Initial search: We want to see logs if it fails immediately
+        Controller controller = findController(true);
+
         if (controller == null) {
             System.out.println(">>> [JInput] No Gamepad found. Controller support disabled. Will attempt periodic reconnection.");
         }
 
         int reconnectMessageCounter = 0;
-        final int RECONNECT_MESSAGE_INTERVAL = 20;
+        final int RECONNECT_MESSAGE_INTERVAL = 50;
 
         while (running && client.client.isConnected()) {
 
             // Robustness: Attempt to reconnect if controller is null/disconnected.
             if (controller == null) {
+                // Determine if we should print logs this iteration
+                boolean shouldLog = (reconnectMessageCounter % RECONNECT_MESSAGE_INTERVAL == 0);
 
-
-                if (reconnectMessageCounter % RECONNECT_MESSAGE_INTERVAL == 0) {
+                if (shouldLog) {
                     System.out.println(">>> [JInput] No Gamepad found. Trying again...");
                 }
                 reconnectMessageCounter++;
 
                 try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
-                controller = findController();
+
+                controller = findController(shouldLog);
 
                 if (controller == null) continue; // Still not found, keep waiting.
 
@@ -181,19 +185,21 @@ public class GamepadService {
      *
      * @return The first suitable {@link Controller} found, or {@code null} if none is found.
      */
-    private Controller findController() {
-        System.out.println("--- DEBUG: SCANNING DEVICES ---");
+    private Controller findController(boolean debug) {
+        if (debug) System.out.println("--- DEBUG: SCANNING DEVICES ---");
+
         try {
             Controller[] controllers = ControllerEnvironment.getDefaultEnvironment().getControllers();
 
-            if (controllers.length == 0) {
+            if (controllers.length == 0 && debug) {
                 System.out.println(">>> [JInput] Found 0 devices. (Driver issue?)");
             }
 
             for (Controller c : controllers) {
-                System.out.println("Found: '" + c.getName() + "' [Type: " + c.getType() + "]");
+                // Only print if debug is true
+                if (debug) System.out.println("Found: '" + c.getName() + "' [Type: " + c.getType() + "]");
 
-                // Relaxed Filter: Accept generic gamepads
+                // FIX: The check must happen OUTSIDE the 'if(debug)' block!
                 if (c.getType() == Controller.Type.GAMEPAD ||
                         c.getType() == Controller.Type.STICK ||
                         c.getName().toLowerCase().contains("sony") ||
@@ -201,14 +207,14 @@ public class GamepadService {
                         c.getName().toLowerCase().contains("js") ||
                         (c.getType() == Controller.Type.UNKNOWN && c.getComponents().length > 5)) {
 
-                    System.out.println(">>> MATCH FOUND! Selecting: " + c.getName());
+                    if (debug) System.out.println(">>> MATCH FOUND! Selecting: " + c.getName());
                     return c;
                 }
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
-        System.out.println("--- END SCAN ---");
+        if (debug) System.out.println("--- END SCAN ---");
         return null;
     }
 
