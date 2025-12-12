@@ -143,7 +143,7 @@ public class GamepadService {
         }
 
         int reconnectMessageCounter = 0;
-        final int RECONNECT_MESSAGE_INTERVAL = 50;
+        final int RECONNECT_MESSAGE_INTERVAL = 20;
 
         while (running && client.client.isConnected()) {
 

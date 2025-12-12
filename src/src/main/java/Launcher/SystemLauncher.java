@@ -17,6 +17,7 @@ import java.util.List;
  * 6. Orchestrator (Interactive)
  */
 public class SystemLauncher {
+    public static boolean debug = false;
 
     public static void main(String[] args) {
         try {
@@ -27,10 +28,11 @@ public class SystemLauncher {
             Process emg1 = startProcess("Emergency.EmergencyService", "--group=Group1");
             Process emg2 = startProcess("Emergency.EmergencyService", "--group=Group2");
 
-            // 2. Start GUIs (Remote Controls)
+            // 2. Start GUIs
             // Note: We launch these as separate processes because JavaFX allows only one Application instance per JVM.
             Process rc1  = startProcess("RemoteControl.Launcher", "--group=Group1");
             Process rc2  = startProcess("RemoteControl.Launcher", "--group=Group2");
+            Process mineGui = startProcess("Mine.MineServiceGUI","");
 
             System.out.println(">>> All background services and GUIs launched.");
             System.out.println(">>> Starting Orchestrator in interactive mode...");
@@ -43,6 +45,7 @@ public class SystemLauncher {
             System.out.println("\n>>> Orchestrator exited. Shutting down system...");
             killProcess(rc1);
             killProcess(rc2);
+            killProcess(mineGui);
             killProcess(emg1);
             killProcess(emg2);
             killProcess(mine);
@@ -71,10 +74,13 @@ public class SystemLauncher {
         }
 
         ProcessBuilder builder = new ProcessBuilder(command);
-        // Redirect output to file or inherit?
-        // For background services, we inherit IO to see logs in the main console mixed together,
-        // or we could silence them. Here we inherit to see what's happening.
-        builder.inheritIO();
+        if (debug) {
+            builder.inheritIO();
+        }
+        else {
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            builder.redirectError(ProcessBuilder.Redirect.INHERIT);
+        }
 
         return builder.start();
     }
