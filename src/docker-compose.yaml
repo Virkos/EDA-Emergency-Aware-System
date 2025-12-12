@@ -1,0 +1,25 @@
+services:
+  # 1. Mine Service
+  mine-service:
+    build: .
+    # Runs the main method of MineService
+    command: ["java", "-cp", "app.jar", "Mine.MineService"]
+    environment:
+      # CHANGE THIS IP if your broker is on a different address
+      - MQTT_BROKER_URL=tcp://10.42.0.1:1883
+
+  # 2. Emergency Service (Group 1)
+  emergency-g1:
+    build: .
+    # Runs EmergencyService with the Group1 argument
+    command: ["java", "-cp", "app.jar", "Emergency.EmergencyService", "--group=Group1"]
+    environment:
+      - MQTT_BROKER_URL=tcp://10.42.0.1:1883
+
+  # 3. Emergency Service (Group 2)
+  emergency-g2:
+    build: .
+    # Runs EmergencyService with the Group2 argument
+    command: ["java", "-cp", "app.jar", "Emergency.EmergencyService", "--group=Group2"]
+    environment:
+      - MQTT_BROKER_URL=tcp://10.42.0.1:1883
