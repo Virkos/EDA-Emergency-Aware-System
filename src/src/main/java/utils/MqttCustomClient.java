@@ -107,6 +107,7 @@ public class MqttCustomClient {
         connOpts.setCleanStart(true);
         connOpts.setSessionExpiryInterval(0L);
         connOpts.setAutomaticReconnect(true);
+        connOpts.setKeepAliveInterval(5);
 
         String lastWillTopic = statusTopic + "/online";
         String lastWillMessage = "{\"value\":false}";

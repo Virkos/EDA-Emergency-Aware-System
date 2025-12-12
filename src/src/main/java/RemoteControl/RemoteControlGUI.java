@@ -1,5 +1,7 @@
 package RemoteControl;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -10,6 +12,7 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
 import utils.MqttCustomClient;
 
 import javax.sound.sampled.*;
@@ -107,6 +110,12 @@ public class RemoteControlGUI {
 
         // Initialize the Slider value
         speedSlider.setValue(0);
+        //Check the status every 2 seconds
+        Timeline connectionChecker = new Timeline(
+                new KeyFrame(Duration.seconds(2), event -> checkConnectionStatus())
+        );
+        connectionChecker.setCycleCount(Timeline.INDEFINITE);
+        connectionChecker.play();
     }
 
     /**
