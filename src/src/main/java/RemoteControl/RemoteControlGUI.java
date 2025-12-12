@@ -60,7 +60,7 @@ public class RemoteControlGUI {
 
     /** Reference to the main window background.*/
     @FXML
-    private Pane backgroundPane;
+    private VBox rootVBox;
 
     /** Button to trigger a lane change to the right. */
     @FXML
@@ -205,19 +205,13 @@ public class RemoteControlGUI {
             System.out.println("Sport Mode: ON");
 
             Random rand = new Random();
-            if (rand.nextFloat()>0.8) {
-                // 1. Define path (Root of resources)
+            if (rand.nextFloat() > 0.8) {
                 String imagePath = "/sport-mode-2.png";
-
-                // 2. Safe loading
                 var resource = getClass().getResource(imagePath);
 
                 if (resource != null) {
                     Image image = new Image(resource.toExternalForm());
-
-                    // Size: Cover (100% width, 100% height)
                     BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
-
                     BackgroundImage bgImage = new BackgroundImage(
                             image,
                             BackgroundRepeat.NO_REPEAT,
@@ -226,11 +220,12 @@ public class RemoteControlGUI {
                             size
                     );
 
-                    backgroundPane.setBackground(new Background(bgImage));
+                    rootVBox.setBackground(new Background(bgImage));
                 } else {
-                    System.err.println("Could not find image at: " + imagePath);
+                    // Fallback to Red if image missing
+                    rootVBox.setBackground(new Background(new BackgroundFill(Color.web("#f03e3e"), null, null)));
                 }
-                // Load and play sound if not already playing
+
                 if (clip == null || !clip.isOpen()) {
                     URL soundUrl = getClass().getResource("/sport-mode.wav");
                     if (soundUrl != null) {
@@ -239,13 +234,10 @@ public class RemoteControlGUI {
                         clip.open(audioInputStream);
                         clip.loop(Clip.LOOP_CONTINUOUSLY);
                         clip.start();
-                    } else {
-                        System.err.println("Could not find audio file: /sport-mode.wav");
                     }
                 }
-            }
-            else {
-                backgroundPane.setStyle("-fx-background-color: #f03e3e;");
+            } else {
+                rootVBox.setBackground(new Background(new BackgroundFill(Color.web("#f03e3e"), null, null)));
             }
 
         } else {
@@ -254,8 +246,7 @@ public class RemoteControlGUI {
                 clip.close();
             }
             System.out.println("Sport Mode: OFF");
-            backgroundPane.setStyle("");
-            backgroundPane.setBackground(null);
+            rootVBox.setBackground(new Background(new BackgroundFill(Color.web("#0d121c"), null, null)));
         }
     }
 
