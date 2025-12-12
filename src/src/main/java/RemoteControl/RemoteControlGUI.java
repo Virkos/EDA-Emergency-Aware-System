@@ -17,17 +17,15 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.Random;
 
-import static RemoteControl.RemoteControl.applyLightPreset;
-
 /**
  * Controller class for the Remote Control GUI, handling all user interactions
  * and visual updates related to speed, lights, and lane changes.
+ * <p>
  * It manages the connection status display and translates UI actions into
- * MQTT commands (Note: Actual MQTT command sending is delegated or logged in
- * this version but is the intended purpose).
+ * actual MQTT commands via the {@link RemoteControl} utility.
+ * </p>
  */
 public class RemoteControlGUI {
-
 
     /** The slider component used to select the desired vehicle speed. */
     @FXML
@@ -43,8 +41,7 @@ public class RemoteControlGUI {
 
     /** The circular indicator for the MQTT connection status. */
     @FXML
-    private Circle connectionLed; // Status indicator
-
+    private Circle connectionLed;
 
     /** Button to confirm and send the currently selected speed to the vehicle. */
     @FXML
@@ -69,7 +66,6 @@ public class RemoteControlGUI {
     private MqttCustomClient client;
     private String simpleID;
     private Clip clip;
-
 
     /** The maximum height of the visual speed gauge rectangle (matching FXML: 200.0). */
     private static final double MAX_GAUGE_HEIGHT = 200.0;
@@ -167,8 +163,8 @@ public class RemoteControlGUI {
 
     /**
      * Handles the action of the "SET SPEED" button.
-     * Reads the current slider value, updates the UI (optimistically), and
-     * initiates the command sending logic (currently logged/commented out).
+     * Reads the current slider value, updates the UI, and sends the speed command
+     * via the {@link RemoteControl} utility.
      */
     @FXML
     void handleUpdateSpeed() {
@@ -204,13 +200,11 @@ public class RemoteControlGUI {
                 // 1. Define path (Root of resources)
                 String imagePath = "/sport-mode-2.png";
 
-
                 // 2. Safe loading
                 var resource = getClass().getResource(imagePath);
 
                 if (resource != null) {
                     Image image = new Image(resource.toExternalForm());
-
 
                     // Size: Cover (100% width, 100% height)
                     BackgroundSize size = new BackgroundSize(100, 100, true, true, false, true);
@@ -253,39 +247,31 @@ public class RemoteControlGUI {
             System.out.println("Sport Mode: OFF");
             backgroundPane.setStyle("");
             backgroundPane.setBackground(null);
-
-
         }
     }
 
-
-
-
-            /**
-             * Handles the action of the 'LEFT' lane change button and logs the command.
-             * This is intended to send a lane change command via MQTT.
-             */
+    /**
+     * Handles the action of the 'LEFT' lane change button.
+     * Sends a lane change command (offset -15) via MQTT.
+     */
     @FXML
     void handleLaneLeft() {
-        System.out.println("COMMAND: Lane change left.");
         RemoteControl.laneChange(300,300,-15,0, simpleID, client);
     }
 
     /**
-     * Handles the action of the 'RIGHT' lane change button and logs the command.
-     * This is intended to send a lane change command via MQTT.
+     * Handles the action of the 'RIGHT' lane change button.
+     * Sends a lane change command (offset +15) via MQTT.
      */
     @FXML
     void handleLaneRight() {
         if (client == null) return;
-        System.out.println("COMMAND: Lane change right.");
         RemoteControl.laneChange(300,300,15,0, simpleID, client);
     }
 
-
     /**
      * Handles the action for the 'OFF' light preset button.
-     * This is intended to send an MQTT command to turn off all lights.
+     * Delegates to {@link RemoteControl#applyLightPreset} to turn off all lights.
      */
     @FXML
     private void handleLightsOff() {
@@ -294,7 +280,7 @@ public class RemoteControlGUI {
 
     /**
      * Handles the action for the 'STEADY' light preset button.
-     * This is intended to send an MQTT command for a steady light state.
+     * Delegates to {@link RemoteControl#applyLightPreset} to activate the steady light pattern.
      */
     @FXML
     private void handleLightsSteady() {
@@ -303,25 +289,24 @@ public class RemoteControlGUI {
 
     /**
      * Handles the action for the 'POLICE' light preset button.
-     * This is intended to send an MQTT command for a police light pattern (flashing).
+     * Delegates to {@link RemoteControl#applyLightPreset} to activate the police light pattern.
      */
     @FXML
     private void handleLightsPolice() {
-       RemoteControl.applyLightPreset("police",simpleID,client);
+        RemoteControl.applyLightPreset("police",simpleID,client);
     }
 
     /**
      * Handles the action for the 'PULSE' light preset button.
-     * This is intended to send an MQTT command for a pulsing light effect.
+     * Delegates to {@link RemoteControl#applyLightPreset} to activate the pulsing light effect.
      */
     @FXML
     private void handleLightsPulse() {
-       RemoteControl.applyLightPreset("pulse",simpleID,client);
+        RemoteControl.applyLightPreset("pulse",simpleID,client);
     }
 
     /**
-     * Placeholder method to handle a command to increase speed, typically via keyboard input.
-     * Currently only logs to the console.
+     * Increments the speed slider value.
      */
     public void increaseSpeed() {
         if (speedSlider != null) {
@@ -330,8 +315,7 @@ public class RemoteControlGUI {
     }
 
     /**
-     * Placeholder method to handle a command to decrease speed, typically via keyboard input.
-     * Currently only logs to the console.
+     * Decrements the speed slider value.
      */
     public void decreaseSpeed() {
         if (speedSlider != null) {
