@@ -7,7 +7,6 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import utils.MqttCustomClient;
 
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
@@ -17,34 +16,11 @@ import java.util.Scanner;
 
 /**
  * Dual-mode Entry point for the Remote Control application.
- * <p>
- * This class serves as the main application launch point, supporting both a
- * JavaFX GUI mode and a Command Line Interface (CLI) mode. It handles MQTT client
- * initialization and application shutdown.
- * </p>
- * <p>
- * Usage:
- * <ul>
- * <li>GUI Mode (Default): Run without arguments.</li>
- * <li>CLI Mode: Run with argument "no-gui".</li>
- * </ul>
- * </p>
  */
 public class RemoteControlMain extends Application {
 
-    // --- JAVA FX ENTRY POINT (GUI MODE) ---
-
     private MqttCustomClient guiClient;
 
-    /**
-     * The main entry point for the JavaFX GUI application.
-     * <p>
-     * Initializes the MQTT client, starts the {@link GamepadService}, loads the FXML view,
-     * injects the client into the controller, sets up the stage, and configures keyboard shortcuts.
-     * </p>
-     *
-     * @param stage The primary stage for this application.
-     */
     @Override
     public void start(Stage stage) {
         String groupId = getParameters().getNamed().getOrDefault("group", "Group1");
@@ -53,15 +29,15 @@ public class RemoteControlMain extends Application {
         Label statusLabel = new Label("Connecting to Broker...");
         statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #333;");
 
-        ProgressIndicator spinner = new ProgressIndicator(); // A nice spinning circle
+        ProgressIndicator spinner = new ProgressIndicator();
 
         VBox loadingRoot = new VBox(20, spinner, statusLabel);
         loadingRoot.setAlignment(Pos.CENTER);
-        loadingRoot.setStyle("-fx-background-color: white;"); // Clean look
+        loadingRoot.setStyle("-fx-background-color: white;");
 
         Scene loadingScene = new Scene(loadingRoot, 300, 200);
 
-        // 2. Show the window IMMEDIATELY (so the user sees the message)
+        // 2. Show the window IMMEDIATELY
         stage.setTitle("Hyperdrive Remote - Initializing");
         stage.setScene(loadingScene);
         stage.show();
@@ -69,9 +45,8 @@ public class RemoteControlMain extends Application {
         // 3. Run the blocking connection in a BACKGROUND thread
         Thread.ofVirtual().start(() -> {
             try {
-                // This BLOCKS the background thread, not the UI
+                // This BLOCKS the background thread
                 guiClient = new MqttCustomClient("RemoteControl-GUI", groupId);
-                new GamepadService(guiClient).start();
 
                 // 4. Connection Successful: Switch to Main View on the UI Thread
                 Platform.runLater(() -> {
@@ -86,9 +61,8 @@ public class RemoteControlMain extends Application {
 
             } catch (Exception e) {
                 e.printStackTrace();
-                // 5. Connection Failed: Show error on the Loading Screen
                 Platform.runLater(() -> {
-                    spinner.setVisible(false); // Hide spinner
+                    spinner.setVisible(false);
                     statusLabel.setText("Connection Failed:\n" + e.getMessage());
                     statusLabel.setStyle("-fx-text-fill: red; -fx-text-alignment: center;");
                 });
@@ -96,10 +70,6 @@ public class RemoteControlMain extends Application {
         });
     }
 
-    /**
-     * Helper method to load the main application once connection is secured.
-     * This contains your original Steps 2-6.
-     */
     private void launchMainView(Stage stage, MqttCustomClient client) throws Exception {
         // 2. Load FXML
         FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
@@ -109,15 +79,18 @@ public class RemoteControlMain extends Application {
         RemoteControlGUI controller = fxmlLoader.getController();
         controller.setMqttClient(client);
 
-        // 4. Setup Main Window
+        // 4. Start Gamepad Service (Controlling the GUI)
+        // We start it here because we need the 'controller' instance
+        GamepadService gamepadService = new GamepadService(controller);
+        gamepadService.start();
+
+        // 5. Setup Main Window
         stage.setTitle("Hyperdrive Remote - " + client.getSimpleID());
         stage.setScene(scene);
-
-        // Resize slightly to fit the new content if needed
         stage.sizeToScene();
         stage.centerOnScreen();
 
-        // 5. Keyboard Shortcuts
+        // 6. Keyboard Shortcuts
         scene.setOnKeyPressed(event -> {
             switch (event.getCode()) {
                 case A, LEFT -> controller.handleLaneLeft();
@@ -128,7 +101,7 @@ public class RemoteControlMain extends Application {
             }
         });
 
-        // 6. Handle Clean Shutdown
+        // 7. Handle Clean Shutdown
         stage.setOnCloseRequest(event -> {
             System.out.println("Closing GUI...");
             if (client != null) client.shutdown();
@@ -193,10 +166,8 @@ public class RemoteControlMain extends Application {
                     if (line == null || line.equalsIgnoreCase("exit")) {
                         break;
                     }
-
                     String[] parts = line.split(" ");
                     String command = parts[0].toLowerCase();
-
                     try {
                         switch (command) {
                             case "stop" -> {
@@ -219,7 +190,6 @@ public class RemoteControlMain extends Application {
                             case "speed" -> {
                                 if (parts.length == 2) {
                                     int velocity = Integer.parseInt(parts[1]);
-                                    System.out.println("Sending BROADCAST SPEED " + velocity);
                                     RemoteControl.setSpeed(velocity, 300, simpleID, client);
                                 }
                             }

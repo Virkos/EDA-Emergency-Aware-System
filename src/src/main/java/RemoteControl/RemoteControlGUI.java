@@ -129,6 +129,10 @@ public class RemoteControlGUI {
         checkConnectionStatus();
     }
 
+    public MqttCustomClient getClient() {
+        return this.client;
+    }
+
     /**
      * Updates the color of the connection status LED based on the MQTT client's state.
      * Displays LIMEGREEN if connected, RED otherwise.
@@ -168,6 +172,28 @@ public class RemoteControlGUI {
 
         timeline.setCycleCount(1);
         timeline.play();
+    }
+
+    // --- GAMEPAD INTERFACE METHODS ---
+
+    /**
+     * Updates the speed slider from an external source (Gamepad) and triggers the command.
+     * @param speed The target speed.
+     */
+    public void setSpeedFromGamepad(double speed) {
+        // Clamp value between 0 and MAX_SPEED
+        double clampedSpeed = Math.max(0, Math.min(speed, MAX_SPEED));
+        speedSlider.setValue(clampedSpeed);
+        handleUpdateSpeed();
+    }
+
+    /**
+     * Triggers an emergency stop (sets speed to 0) and updates the UI.
+     */
+    public void triggerEmergencyStop() {
+        speedSlider.setValue(0);
+        handleUpdateSpeed();
+        System.out.println(">>> GUI: Emergency Stop Triggered by Gamepad");
     }
 
     /**
@@ -255,7 +281,8 @@ public class RemoteControlGUI {
      * Sends a lane change command (offset -15) via MQTT.
      */
     @FXML
-    void handleLaneLeft() {
+    public void handleLaneLeft() {
+        if (client == null) return;
         RemoteControl.laneChange(300,300,-15,0, simpleID, client);
     }
 
@@ -264,7 +291,7 @@ public class RemoteControlGUI {
      * Sends a lane change command (offset +15) via MQTT.
      */
     @FXML
-    void handleLaneRight() {
+    public void handleLaneRight() {
         if (client == null) return;
         RemoteControl.laneChange(300,300,15,0, simpleID, client);
     }
@@ -274,7 +301,7 @@ public class RemoteControlGUI {
      * Delegates to {@link RemoteControl#applyLightPreset} to turn off all lights.
      */
     @FXML
-    private void handleLightsOff() {
+    public void handleLightsOff() {
         RemoteControl.applyLightPreset("off",simpleID,client);
     }
 
@@ -283,7 +310,7 @@ public class RemoteControlGUI {
      * Delegates to {@link RemoteControl#applyLightPreset} to activate the steady light pattern.
      */
     @FXML
-    private void handleLightsSteady() {
+    public void handleLightsSteady() {
         RemoteControl.applyLightPreset("steady",simpleID,client);
     }
 
@@ -292,7 +319,7 @@ public class RemoteControlGUI {
      * Delegates to {@link RemoteControl#applyLightPreset} to activate the police light pattern.
      */
     @FXML
-    private void handleLightsPolice() {
+    public void handleLightsPolice() {
         RemoteControl.applyLightPreset("police",simpleID,client);
     }
 
@@ -301,7 +328,7 @@ public class RemoteControlGUI {
      * Delegates to {@link RemoteControl#applyLightPreset} to activate the pulsing light effect.
      */
     @FXML
-    private void handleLightsPulse() {
+    public void handleLightsPulse() {
         RemoteControl.applyLightPreset("pulse",simpleID,client);
     }
 
