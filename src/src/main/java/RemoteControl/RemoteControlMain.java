@@ -6,16 +6,15 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 import utils.MqttCustomClient;
-
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.VBox;
-
 import java.util.Scanner;
 
 /**
- * Dual-mode Entry point for the Remote Control application.
+ * Main Entry point for the Remote Control application.
+ * Supports both a JavaFX Graphical User Interface (GUI) and a Command Line Interface (CLI).
  */
 public class RemoteControlMain extends Application {
 
@@ -25,30 +24,21 @@ public class RemoteControlMain extends Application {
     public void start(Stage stage) {
         String groupId = getParameters().getNamed().getOrDefault("group", "Group1");
 
-        // 1. Create a simple "Loading" Scene
         Label statusLabel = new Label("Connecting to Broker...");
         statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #333;");
-
         ProgressIndicator spinner = new ProgressIndicator();
-
         VBox loadingRoot = new VBox(20, spinner, statusLabel);
         loadingRoot.setAlignment(Pos.CENTER);
         loadingRoot.setStyle("-fx-background-color: white;");
-
         Scene loadingScene = new Scene(loadingRoot, 300, 200);
 
-        // 2. Show the window IMMEDIATELY
         stage.setTitle("Hyperdrive Remote - Initializing");
         stage.setScene(loadingScene);
         stage.show();
 
-        // 3. Run the blocking connection in a BACKGROUND thread
         Thread.ofVirtual().start(() -> {
             try {
-                // This BLOCKS the background thread
                 guiClient = new MqttCustomClient("RemoteControl-GUI", groupId);
-
-                // 4. Connection Successful: Switch to Main View on the UI Thread
                 Platform.runLater(() -> {
                     try {
                         launchMainView(stage, guiClient);
@@ -58,7 +48,6 @@ public class RemoteControlMain extends Application {
                         statusLabel.setStyle("-fx-text-fill: red;");
                     }
                 });
-
             } catch (Exception e) {
                 e.printStackTrace();
                 Platform.runLater(() -> {
@@ -71,26 +60,20 @@ public class RemoteControlMain extends Application {
     }
 
     private void launchMainView(Stage stage, MqttCustomClient client) throws Exception {
-        // 2. Load FXML
         FXMLLoader fxmlLoader = new FXMLLoader(RemoteControlMain.class.getResource("/main-view.fxml"));
         Scene scene = new Scene(fxmlLoader.load());
 
-        // 3. Inject Client into Controller
         RemoteControlGUI controller = fxmlLoader.getController();
         controller.setMqttClient(client);
 
-        // 4. Start Gamepad Service (Controlling the GUI)
-        // We start it here because we need the 'controller' instance
         GamepadService gamepadService = new GamepadService(controller);
         gamepadService.start();
 
-        // 5. Setup Main Window
         stage.setTitle("Hyperdrive Remote - " + client.getSimpleID());
         stage.setScene(scene);
         stage.sizeToScene();
         stage.centerOnScreen();
 
-        // 6. Keyboard Shortcuts
         scene.setOnKeyPressed(event -> {
             switch (event.getCode()) {
                 case A, LEFT -> controller.handleLaneLeft();
@@ -101,7 +84,6 @@ public class RemoteControlMain extends Application {
             }
         });
 
-        // 7. Handle Clean Shutdown
         stage.setOnCloseRequest(event -> {
             System.out.println("Closing GUI...");
             if (client != null) client.shutdown();
@@ -110,13 +92,15 @@ public class RemoteControlMain extends Application {
         });
     }
 
-    // --- MAIN ENTRY POINT (THE SWITCH) ---
-
     /**
-     * The static main method that serves as the overall application entry point.
+     * Application entry point.
+     * Determines the mode (GUI vs CLI) based on command-line arguments.
      * <p>
-     * Checks command line arguments to determine whether to launch the JavaFX GUI mode
-     * or the Command Line Interface (CLI) mode.
+     * Arguments:
+     * <ul>
+     * <li><code>no-gui</code>: Launches in CLI mode.</li>
+     * <li><code>--group=NAME</code>: Sets the group ID (default: Group1).</li>
+     * </ul>
      * </p>
      *
      * @param args Command line arguments.
@@ -125,7 +109,6 @@ public class RemoteControlMain extends Application {
         boolean noGui = false;
         String group = "Group1";
 
-        // Manually parse args to decide mode before JavaFX launches
         for (String arg : args) {
             if (arg.equalsIgnoreCase("no-gui")) {
                 noGui = true;
@@ -139,20 +122,10 @@ public class RemoteControlMain extends Application {
             runConsoleMode(group);
         } else {
             System.out.println(">>> Starting in GUI Mode - " + group + " <<<");
-            // launch(args) passes the raw args to JavaFX, which handles "--key=val" parsing for start()
             launch(args);
         }
     }
 
-    // --- CLI MODE LOGIC ---
-
-    /**
-     * Executes the Remote Control in a Command Line Interface (CLI) mode.
-     * <p>
-     * Initializes an MQTT client and enters a loop to process text commands (e.g., speed, stop, lane, lights)
-     * from the standard input, translating them into MQTT control messages.
-     * </p>
-     */
     private static void runConsoleMode(String groupId) {
         MqttCustomClient client = null;
         try {

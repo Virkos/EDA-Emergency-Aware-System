@@ -14,26 +14,19 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Service responsible for mediating communication between the Remote Control and Vehicles.
- * <p>
- * UPDATED: Now uses Jackson for JSON parsing to match the Orchestrator's protocol.
- * </p>
+ * Service mediating communication between Remote Controls and Vehicles.
+ * It acts as a safety layer, capable of blocking commands when an emergency state is active.
  */
 public class EmergencyService implements MqttCallback {
-    // The Intent topic where we receive configuration from the Orchestrator
     private final String configIntentTopic;
     private final String groupId;
     private final String emergencyGuiEventTopic;
-
-    // Jackson Mapper for JSON
     private final ObjectMapper mapper = new ObjectMapper();
-
-    // Record to map the JSON payload: {"topic": "...", "subscribe": true}
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record EmergencyConfig(String topic, boolean subscribe) {}
-
     public final MqttCustomClient client;
     private boolean isEmergencyActive = false;
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record EmergencyConfig(String topic, boolean subscribe) {}
 
     public EmergencyService(String groupId) throws MqttException, InterruptedException {
         this.groupId = groupId;
@@ -43,6 +36,9 @@ public class EmergencyService implements MqttCallback {
         this.client.client.setCallback(this);
     }
 
+    /**
+     * Subscribes to configuration and GUI event topics.
+     */
     public void startService() {
         try {
             this.subscribe(configIntentTopic, 1);
@@ -54,11 +50,23 @@ public class EmergencyService implements MqttCallback {
         }
     }
 
+    /**
+     * Subscribes to a specific remote control topic to begin mediation.
+     *
+     * @param topicToListen The MQTT topic to monitor.
+     * @throws MqttException If subscription fails.
+     */
     public void subscribeToRemoteControlEvents(String topicToListen) throws MqttException {
         client.client.subscribe(topicToListen, 1);
         System.out.println("Configuration Applied: Now mediating topic " + topicToListen);
     }
 
+    /**
+     * Unsubscribes from a remote control topic.
+     *
+     * @param topicToListen The MQTT topic to stop monitoring.
+     * @throws MqttException If unsubscription fails.
+     */
     public void unSubscribeFromRemoteControlEvents(String topicToListen) throws MqttException {
         client.client.unsubscribe(topicToListen);
         System.out.println("Unsubscribed from topic " + topicToListen);
@@ -69,33 +77,11 @@ public class EmergencyService implements MqttCallback {
         String payloadStr = new String(message.getPayload(), StandardCharsets.UTF_8);
 
         try {
-            // CASE 1: Configuration Message (Dynamic Topic)
             if (topic.equals(configIntentTopic)) {
-                // Parse the wrapper: {"type": "config", "payload": { ... }}
-                JsonNode root = mapper.readTree(payloadStr);
-                String type = root.path("type").asText();
-
-                if ("config".equals(type)) {
-                    // Extract the inner payload into our Record
-                    EmergencyConfig config = mapper.treeToValue(root.path("payload"), EmergencyConfig.class);
-
-                    if (config != null) {
-                        if (config.subscribe()) {
-                            subscribeToRemoteControlEvents(config.topic());
-                        } else {
-                            unSubscribeFromRemoteControlEvents(config.topic());
-                        }
-                    }
-                } else {
-                    System.err.println("Ignored unknown config type: " + type);
-                }
-            }
-            // CASE 2: Panic Button
-            else if (topic.equals(emergencyGuiEventTopic)) {
+                handleConfigMessage(payloadStr);
+            } else if (topic.equals(emergencyGuiEventTopic)) {
                 setEmergency(Boolean.parseBoolean(payloadStr));
-            }
-            // CASE 3: Remote Control Events (Mediation)
-            else {
+            } else {
                 processRemoteControlMessage(topic, payloadStr);
             }
         } catch (Exception e) {
@@ -104,16 +90,36 @@ public class EmergencyService implements MqttCallback {
         }
     }
 
+    private void handleConfigMessage(String payloadStr) throws Exception {
+        JsonNode root = mapper.readTree(payloadStr);
+        String type = root.path("type").asText();
+
+        if ("config".equals(type)) {
+            EmergencyConfig config = mapper.treeToValue(root.path("payload"), EmergencyConfig.class);
+            if (config != null) {
+                if (config.subscribe()) {
+                    subscribeToRemoteControlEvents(config.topic());
+                } else {
+                    unSubscribeFromRemoteControlEvents(config.topic());
+                }
+            }
+        } else {
+            System.err.println("Ignored unknown config type: " + type);
+        }
+    }
+
     /**
-     * Core logic for processing incoming remote control messages.
-     * Mediation: Renames the topic prefix from "RemoteControl" to "EmergencyService".
+     * Mediates a message from a Remote Control.
+     * If emergency mode is active, the message is blocked.
+     * Otherwise, the topic is rewritten to target the EmergencyService output (mediation).
+     *
+     * @param receivedTopic The original topic the message was received on.
+     * @param payload       The message content.
      */
     public void processRemoteControlMessage(String receivedTopic, String payload) {
         if (isEmergencyActive) {
             System.out.println("EmergencyService : message blocked");
         } else {
-            // Decoupled Logic: Replace the first word (whatever it is) with "EmergencyService"
-            // e.g. "RemoteControl/..." -> "EmergencyService/..."
             String mediationTopic = receivedTopic.replaceFirst("^[^/]+", "EmergencyService");
             try {
                 this.publish(mediationTopic, payload, 1, false);
@@ -123,6 +129,12 @@ public class EmergencyService implements MqttCallback {
         }
     }
 
+    /**
+     * Activates or deactivates emergency mode.
+     * When active, sends a panic stop command and steady lights to all vehicles in the group.
+     *
+     * @param isEmergencyActive True to activate, False to deactivate.
+     */
     public void setEmergency(boolean isEmergencyActive) {
         this.isEmergencyActive = isEmergencyActive;
         if (client == null) {
@@ -132,7 +144,6 @@ public class EmergencyService implements MqttCallback {
         if (isEmergencyActive) {
             String topic = "EmergencyService/U/" + groupId + "/E/vehicles/panic";
             String payload = "{\"velocity\": 0, \"acceleration\": 2000}";
-
             String lightTopic = "EmergencyService/U/" + groupId + "/E/vehicles/lights";
             String lightPayload = "{ \"tail\": { \"effect\": \"steady\", \"start\": 15, \"end\": 15, \"frequency\": 0 } }";
             try {
@@ -153,19 +164,21 @@ public class EmergencyService implements MqttCallback {
         }
     }
 
-    // --- Helpers & Boilerplate ---
     public void publish(String topic, String content, int qos, boolean retained) {
         this.client.publish(topic, content, qos, retained);
     }
+
     public void subscribe(String topic, int qos) throws Exception {
         client.client.subscribe(topic, qos);
     }
+
     @Override public void connectComplete(boolean reconnect, String serverURI) {
         System.out.println("EmergencyService connected. Reconnect=" + reconnect);
         try {
             this.publish("EmergencyService/U/" + groupId + "/S/online", "{\"value\":\"true\"}", 1, true);
         } catch (Exception e) { e.printStackTrace(); }
     }
+
     @Override public void disconnected(MqttDisconnectResponse r) { System.out.println("Disconnected: " + r.getReasonString()); }
     @Override public void mqttErrorOccurred(MqttException e) { System.out.println("MQTT Error: " + e.getMessage()); }
     @Override public void deliveryComplete(IMqttToken t) {}

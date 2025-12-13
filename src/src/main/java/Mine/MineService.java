@@ -19,26 +19,23 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Service that simulates a "mine" hazard on the track.
+ * Tracks vehicle positions and triggers an emergency stop if a vehicle triggers a mine.
+ */
 public class MineService implements MqttCallback {
     private final String configIntentTopic = "MineService/I/";
-
-    // Key = MQTT Topic string, Value = The Context (ID, Group, Position)
     private final Map<String, VehicleContext> trackMap = new ConcurrentHashMap<>();
-
-    // Use a Thread-Safe Set
     private final Set<Integer> mineSet = ConcurrentHashMap.newKeySet();
     private final Map<Integer, String> mineSafetyMap = new ConcurrentHashMap<>();
-
     private final ObjectMapper mapper = new ObjectMapper();
     private final MqttCustomClient client;
-
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
-    // Inner class to hold the state of one vehicle
     private static class VehicleContext {
         String vehicleId;
         String groupName;
-        volatile int lastPosition; // Dynamic position
+        volatile int lastPosition;
 
         public VehicleContext(String vehicleId, String groupName) {
             this.vehicleId = vehicleId;
@@ -46,6 +43,7 @@ public class MineService implements MqttCallback {
             this.lastPosition = 0;
         }
     }
+
     public MineService() throws MqttException, InterruptedException {
         this.client = new MqttCustomClient("MineService", "mine");
         client.client.setCallback(this);
@@ -55,20 +53,16 @@ public class MineService implements MqttCallback {
 
     @Override
     public void messageArrived(String topic, MqttMessage mqttMessage) throws Exception {
-        // 1. Handle Configuration & Commands (Intent Topic)
         if (topic.equals(configIntentTopic)) {
-            // Read as generic JsonNode to check 'type' field
             JsonNode root = mapper.readTree(mqttMessage.getPayload());
             String messageType = root.path("type").asText("unknown");
 
             switch (messageType) {
                 case "config" -> {
-                    // Extract 'payload' sub-part and convert to Record
                     GroupConfigPayload config = mapper.treeToValue(root.path("payload"), GroupConfigPayload.class);
                     setupGroups(config);
                 }
                 case "mine" -> {
-                    // If payload: { "target": 1 }
                     String targetGroup = root.path("payload").path("target").asText();
                     placeMine(targetGroup);
                 }
@@ -77,16 +71,17 @@ public class MineService implements MqttCallback {
             return;
         }
 
-        // 2. Handle Track Updates
         if (trackMap.containsKey(topic)) {
             handleVehicleMove(mqttMessage, trackMap.get(topic));
         }
     }
 
-    // --- BUSINESS LOGIC ---
-
+    /**
+     * Reconfigures the service to track new vehicles for Group 1 and Group 2.
+     * Unsubscribes from old vehicle topics to avoid phantom messages.
+     * @param config The configuration payload containing vehicle IDs.
+     */
     private void setupGroups(GroupConfigPayload config) throws MqttException {
-        // 1. Unsubscribe from old topics to prevent ghost messages
         for (String oldTopic : trackMap.keySet()) {
             try {
                 client.client.unsubscribe(oldTopic);
@@ -95,8 +90,6 @@ public class MineService implements MqttCallback {
             }
         }
         trackMap.clear();
-
-        // 2. Register new ones
         registerVehicle("Group1", config.group1());
         registerVehicle("Group2", config.group2());
     }
@@ -104,15 +97,16 @@ public class MineService implements MqttCallback {
     private void registerVehicle(String groupName, String vehicleId) throws MqttException {
         String topic = "Anki/Vehicles/U/" + vehicleId + "/E/track";
         VehicleContext context = new VehicleContext(vehicleId, groupName);
-
-        // Store in Map: Topic -> Context
         trackMap.put(topic, context);
-
-        // Subscribe
         client.client.subscribe(topic, 1);
         System.out.println("Registered: " + groupName + " -> " + vehicleId);
     }
 
+    /**
+     * Places a virtual mine at the current position of the target group's vehicle.
+     * The target vehicle is temporarily immune to this specific mine until it moves away.
+     * @param targetGroupName The group name (e.g., "Group1") to target.
+     */
     private void placeMine(String targetGroupName) {
         VehicleContext targetVehicle = trackMap.values().stream()
                 .filter(ctx -> ctx.groupName.equals(targetGroupName))
@@ -121,51 +115,39 @@ public class MineService implements MqttCallback {
 
         if (targetVehicle != null && targetVehicle.lastPosition > 0) {
             int pos = targetVehicle.lastPosition;
-
             mineSet.add(pos);
-
-            // NEW: Mark this position as safe for this specific group.
-            // They won't trigger the mine until they leave this spot.
             mineSafetyMap.put(pos, targetGroupName);
-
             System.out.println(">>> MINE PLACED! " + targetGroupName + " at position " + pos);
         } else {
             System.err.println(">>> Cannot place mine: Group " + targetGroupName + " not found or position unknown.");
         }
     }
 
+    /**
+     * Processes track updates to detect mine collisions.
+     * Updates vehicle position and triggers an emergency if a mine is hit by a non-immune vehicle.
+     * @param mqttMessage The MQTT message containing track data.
+     * @param ctx         The context of the vehicle sending the message.
+     */
     private void handleVehicleMove(MqttMessage mqttMessage, VehicleContext ctx) throws Exception {
         TrackMessage[] messages = mapper.readValue(mqttMessage.getPayload(), TrackMessage[].class);
 
         if (messages.length > 0) {
             int currentTrackId = messages[0].value().trackId();
             int previousTrackId = ctx.lastPosition;
-
-            // Update the position state
             ctx.lastPosition = currentTrackId;
 
-            // --- 1. Safety Revocation Logic ---
-            // If the vehicle has moved to a DIFFERENT piece, remove any safety immunity
-            // it had on the PREVIOUS piece. The mine is now "armed" for them if they return.
             if (previousTrackId != currentTrackId) {
-                // Only remove if it was THIS group that was safe there
                 if (ctx.groupName.equals(mineSafetyMap.get(previousTrackId))) {
                     mineSafetyMap.remove(previousTrackId);
-                    // System.out.println("Mine at " + previousTrackId + " is now ARMED for " + ctx.groupName);
                 }
             }
 
-            // --- 2. Collision Check ---
             if (mineSet.contains(currentTrackId)) {
-
-                // Check if this vehicle is currently safe/immune on this tile
                 String safeGroup = mineSafetyMap.get(currentTrackId);
-
                 if (!(ctx.groupName.equals(safeGroup))) {
                     System.out.println("BOOM! " + ctx.groupName + " (" + ctx.vehicleId + ") hit a mine at " + currentTrackId);
                     triggerEmergency(ctx.groupName);
-
-                    // Remove mine and cleanup safety map
                     mineSet.remove(currentTrackId);
                     mineSafetyMap.remove(currentTrackId);
                 }
@@ -173,10 +155,12 @@ public class MineService implements MqttCallback {
         }
     }
 
+    /**
+     * Triggers the emergency stop for a specific group via their EmergencyService.
+     * @param groupName The group to halt.
+     */
     private void triggerEmergency(String groupName) {
-        // Construct topic dynamically using the string
         String topic = "EmergencyGUI/U/" + groupName + "/E/";
-
         try {
             client.publish(topic, "true", 1, false);
             scheduler.schedule(() -> {
@@ -191,16 +175,11 @@ public class MineService implements MqttCallback {
         }
     }
 
-    // --- Main ---
     public static void main(String[] args) throws MqttException, InterruptedException {
-        // Start the service only, no Scanner (everything via MQTT)
         new MineService();
-
-        // Prevent program exit (keep main thread alive)
         Thread.currentThread().join();
     }
 
-    // --- RECORDS ---
     public record GroupConfigPayload(
             @JsonProperty("Group1") String group1,
             @JsonProperty("Group2") String group2
@@ -212,7 +191,6 @@ public class MineService implements MqttCallback {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TrackMessage(@JsonProperty("value") TrackValue value) {}
 
-    // --- Unused Callbacks ---
     @Override public void disconnected(MqttDisconnectResponse r) { System.out.println("Disconnected: " + r.getReasonString()); }
     @Override public void mqttErrorOccurred(MqttException e) { System.err.println("Error: " + e.getMessage()); }
     @Override public void deliveryComplete(IMqttToken t) {}
